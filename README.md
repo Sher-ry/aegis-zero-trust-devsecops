@@ -61,6 +61,8 @@ Launches local TLS 1.3 Redis, HashiCorp Vault (dev), Open Policy Agent server, a
 
 ### 4. Start the container lab
 
+For the configured Arch Linux workstation, follow the [manual live defense walkthrough](docs/05_Arch_Linux_Manual_Defense.md) for startup commands, Grafana clicks, evidence to show, and shutdown.
+
 Docker with access to the running daemon and `setfacl` are required for the local certificate mounts. The web console and demo IP header are disabled in the Compose gateway.
 
 ```bash

@@ -546,6 +546,8 @@ To demonstrate readiness for real enterprise governance, Aegis maps every implem
 
 The lab verified the path from an OPA policy decision through signed Kafka delivery, AI scoring, and LEEF collection in Loki. The Kubernetes admission denials, successful Terraform apply, Falco canary, and passive ZAP result document the exercised runtime controls. The image advisories and passive scan scope remain visible in the evidence.
 
+#include "arch_live_demo.typ"
+
 #v(14mm)
 #line(length: 100%, stroke: 0.5pt + luma(170))
 #v(4pt)

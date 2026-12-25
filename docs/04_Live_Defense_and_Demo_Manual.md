@@ -7,6 +7,8 @@
 
 ---
 
+The [manual Arch Linux defense walkthrough](05_Arch_Linux_Manual_Defense.md) gives the exact commands and Grafana steps for the Docker Compose and kind demonstration from start to shutdown.
+
 ## 1. Environment Isolation
 
 All tools, Python packages, caches, TLS certificates, compiled binaries, and logs reside strictly inside `/home/sherry/SSDD_labFinal/`. Before running manual commands, load the workspace environment:
