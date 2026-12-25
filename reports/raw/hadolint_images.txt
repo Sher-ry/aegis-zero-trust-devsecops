@@ -1,0 +1,1 @@
+hadolint exited 0 for both Dockerfiles.

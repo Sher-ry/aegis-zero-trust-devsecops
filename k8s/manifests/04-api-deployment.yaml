@@ -57,6 +57,8 @@ spec:
               value: "redis-tls"
             - name: AEGIS_ALLOW_DEMO_IP_HEADER
               value: "0"
+            - name: AEGIS_DEMO_CONSOLE_ENABLED
+              value: "0"
           resources:
             requests:
               cpu: "200m"
@@ -65,40 +67,44 @@ spec:
               cpu: "1000m"
               memory: "512Mi"
           livenessProbe:
-            httpGet:
-              path: /health
-              port: 8443
+            exec:
+              command:
+                - python
+                - -c
+                - "import ssl,urllib.request; c=ssl.create_default_context(cafile='/app/runtime/certs/ca.crt'); c.minimum_version=ssl.TLSVersion.TLSv1_3; urllib.request.urlopen('https://localhost:8443/health',context=c,timeout=6).read()"
+            timeoutSeconds: 8
             initialDelaySeconds: 10
             periodSeconds: 20
           readinessProbe:
-            httpGet:
-              path: /health
-              port: 8443
+            exec:
+              command:
+                - python
+                - -c
+                - "import ssl,urllib.request; c=ssl.create_default_context(cafile='/app/runtime/certs/ca.crt'); c.minimum_version=ssl.TLSVersion.TLSv1_3; urllib.request.urlopen('https://localhost:8443/health',context=c,timeout=6).read()"
+            timeoutSeconds: 8
             initialDelaySeconds: 5
             periodSeconds: 10
           volumeMounts:
             - name: tmp-dir
               mountPath: /tmp
-            - name: runtime-data
-              mountPath: /var/lib/aegis
+            - name: runtime-state
+              mountPath: /app/runtime/data
+            - name: runtime-logs
+              mountPath: /app/runtime/logs
+            - name: api-tls
+              mountPath: /app/runtime/certs
+              readOnly: true
       volumes:
         - name: tmp-dir
           emptyDir:
             sizeLimit: "64Mi"
-        - name: runtime-data
+        - name: runtime-state
           emptyDir:
             sizeLimit: "128Mi"
----
-apiVersion: v1
-kind: Service
-metadata:
-  name: aegis-api
-  namespace: aegis-prod
-spec:
-  type: ClusterIP
-  selector:
-    app: aegis-api
-  ports:
-    - name: https
-      port: 8443
-      targetPort: 8443
+        - name: runtime-logs
+          emptyDir:
+            sizeLimit: "64Mi"
+        - name: api-tls
+          secret:
+            secretName: aegis-api-tls
+            defaultMode: 0440

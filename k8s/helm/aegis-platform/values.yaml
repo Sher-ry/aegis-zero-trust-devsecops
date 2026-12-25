@@ -39,3 +39,5 @@ resources:
     memory: 512Mi
 
 runtimeClassName: aegis-gvisor-sandbox
+
+tlsSecretName: aegis-api-tls

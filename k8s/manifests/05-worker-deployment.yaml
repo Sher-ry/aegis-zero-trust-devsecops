@@ -46,10 +46,26 @@ spec:
             limits:
               cpu: "750m"
               memory: "512Mi"
+          envFrom:
+            - secretRef:
+                name: aegis-worker-stream
+          readinessProbe:
+            exec:
+              command:
+                - python
+                - -c
+                - "import pathlib,sys,time; p=pathlib.Path('/tmp/worker-ready'); sys.exit(0 if p.is_file() and time.time()-p.stat().st_mtime<30 else 1)"
+            periodSeconds: 5
           volumeMounts:
             - name: tmp-dir
               mountPath: /tmp
+            - name: kafka-ca
+              mountPath: /app/runtime/certs
+              readOnly: true
       volumes:
         - name: tmp-dir
           emptyDir:
             sizeLimit: "64Mi"
+        - name: kafka-ca
+          configMap:
+            name: aegis-stream-ca

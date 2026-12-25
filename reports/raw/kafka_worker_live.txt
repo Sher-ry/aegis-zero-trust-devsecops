@@ -1,0 +1,4 @@
+worker-1  | [worker] AI/ML model loaded and SHA-256 integrity verified
+worker-1  | [worker] subscribed over SASL_SSL as aegis_worker to ['aegis.auth.events', 'aegis.binary.telemetry', 'aegis.ledger.events', 'aegis.siem.alerts']
+worker-1  | LEEF:2.0|COMSATS-Aegis|ZeroTrustWorker|1.0|AI_STREAM_SCORED|devTime=Dec 25 2026 15:10:02	sev=3	src=172.19.0.1	msg=topic=aegis.auth.events offset=0 event=auth_success	aiScore=0.1831	aiSeverity=low
+worker-1  | LEEF:2.0|COMSATS-Aegis|ZeroTrustWorker|1.0|AI_STREAM_SCORED|devTime=Dec 25 2026 15:10:02	sev=3	src=172.19.0.1	msg=topic=aegis.siem.alerts offset=0 event=OPA_POLICY_DENY	aiScore=0.1831	aiSeverity=low

@@ -32,22 +32,50 @@ spec:
             {{- toYaml .Values.containerSecurityContext | nindent 12 }}
           resources:
             {{- toYaml .Values.resources | nindent 12 }}
+          env:
+            - name: AEGIS_ALLOW_DEMO_IP_HEADER
+              value: "0"
+            - name: AEGIS_DEMO_CONSOLE_ENABLED
+              value: "0"
           livenessProbe:
-            httpGet:
-              path: /health
-              port: {{ .Values.service.port }}
+            exec:
+              command:
+                - python
+                - -c
+                - "import ssl,urllib.request; c=ssl.create_default_context(cafile='/app/runtime/certs/ca.crt'); c.minimum_version=ssl.TLSVersion.TLSv1_3; urllib.request.urlopen('https://localhost:8443/health',context=c,timeout=6).read()"
+            timeoutSeconds: 8
             initialDelaySeconds: 10
             periodSeconds: 20
           readinessProbe:
-            httpGet:
-              path: /health
-              port: {{ .Values.service.port }}
+            exec:
+              command:
+                - python
+                - -c
+                - "import ssl,urllib.request; c=ssl.create_default_context(cafile='/app/runtime/certs/ca.crt'); c.minimum_version=ssl.TLSVersion.TLSv1_3; urllib.request.urlopen('https://localhost:8443/health',context=c,timeout=6).read()"
+            timeoutSeconds: 8
             initialDelaySeconds: 5
             periodSeconds: 10
           volumeMounts:
             - name: tmp
               mountPath: /tmp
+            - name: runtime-state
+              mountPath: /app/runtime/data
+            - name: runtime-logs
+              mountPath: /app/runtime/logs
+            - name: api-tls
+              mountPath: /app/runtime/certs
+              readOnly: true
       volumes:
         - name: tmp
           emptyDir:
             sizeLimit: 64Mi
+        - name: runtime-state
+          emptyDir:
+            sizeLimit: 128Mi
+        - name: runtime-logs
+          emptyDir:
+            sizeLimit: 64Mi
+        - name: api-tls
+          secret:
+            secretName: {{ .Values.tlsSecretName | quote }}
+            defaultMode: 0440

@@ -99,7 +99,7 @@
 // ===================== PAGE 1: COVER PAGE =====================
 #align(center)[
   #v(14mm)
-  #image("/docs/assets/comsats_logo.png", width: 38mm)
+  #image("/docs/assets/comsats_logo_mono.png", width: 38mm)
   #v(8mm)
   #text(font: ("Liberation Sans", "DejaVu Sans"), size: 15.5pt, weight: "bold")[
     COMSATS University Islamabad
@@ -350,17 +350,17 @@ Even properly authenticated users can submit malicious inputs. This section expl
 #table(
   columns: (0.95fr, 1.45fr, 2.3fr),
   [*Attack Class*], [*What an Attacker Tries*], [*How Aegis Blocks It*],
-  [SQL Injection (SQLi)], [Passes `' OR 1=1 --` or `UNION SELECT` in search fields to dump unauthorized rows.], [All SQLite queries use *strict parameterized placeholders (`?`)* so input is never parsed as SQL, plus pattern inspection blocks and logs probes to QRadar (`HTTP 400`).],
-  [Cross-Site Scripting (XSS)], [Injects `<script>alert(1)</script>` or `onerror=` into record titles to hijack browsers.], [Input filter rejects script/handler payloads (`HTTP 400`), output HTML-escapes text, and the web console serves external JS with strict *`Content-Security-Policy: script-src 'self'`* (no `'unsafe-inline'`).],
+  [SQL Injection (SQLi)], [Attempts to change a query through untrusted search input.], [All SQLite queries use *strict parameterized placeholders (`?`)* so input is never parsed as SQL, plus pattern inspection blocks and logs probes to QRadar (`HTTP 400`).],
+  [Cross-Site Scripting (XSS)], [Places executable markup in stored or reflected content.], [Input filter rejects script/handler payloads (`HTTP 400`), output HTML-escapes text, and the web console serves external JS with strict *`Content-Security-Policy: script-src 'self'`* (no `'unsafe-inline'`).],
   [Cross-Site Request Forgery (CSRF)], [Tricks an authenticated user's browser into triggering state-changing endpoints.], [State-changing routes (`write`, `rotate_keys`) require an HMAC-SHA256 `X-CSRF-Token` cryptographically bound to both `session_jti` and `subject`, verified inside OPA.],
-  [Server-Side Request Forgery (SSRF)], [Asks a webhook endpoint to fetch `http://169.254.169.254/latest/meta-data/` to steal cloud credentials.], [Validator mandates HTTPS on port `443`, enforces an explicit domain allowlist, blocks embedded userinfo, and rejects loopback, RFC1918 private, link-local, and metadata IPs both literally and after DNS resolution.],
+  [Server-Side Request Forgery (SSRF)], [Targets internal or link-local services through webhook requests.], [Validator mandates HTTPS on port `443`, enforces an explicit domain allowlist, blocks embedded userinfo, and rejects loopback, RFC1918 private, link-local, and metadata IPs both literally and after DNS resolution.],
 )
 
 Additionally, every API response emits hardened HTTP security headers: `Strict-Transport-Security` (2-year HSTS), `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`, and `Permissions-Policy`.
 
 == Real-World Bug Fix During Hardening (Inline `</script>`)
 
-During live browser testing, our first single-file web console accidentally placed `"<script>alert(1)</script>"` inside an inline `<script>` tag. Per HTML5 parsing rules, browsers close `<script>` at the first literal `</script>`, even inside a JavaScript string. Refactoring the Live Defense Console into separate static files (`/assets/dashboard.css` and `/assets/dashboard.js`) eliminated that bug permanently and enabled tightening the browser CSP from `'unsafe-inline'` to pure `script-src 'self'`.
+During live browser testing, our first single-file web console placed a test string containing a closing tag inside inline JavaScript. Per HTML5 parsing rules, browsers close `<script>` at the first literal `</script>`, even inside a JavaScript string. Refactoring the Live Defense Console into separate static files (`/assets/dashboard.css` and `/assets/dashboard.js`) eliminated that bug permanently and enabled tightening the browser CSP from `'unsafe-inline'` to pure `script-src 'self'`.
 
 == Hardened TLS 1.3 Redis (`src/services/redis_cache.py`)
 
@@ -387,9 +387,9 @@ To demonstrate both *exploitation risk* and *modern mitigation*, `src/native/tel
 
 == Plain-English Explanation of the Three C Vulnerabilities & Fixes
 
-1. *Format String Vulnerability (`CWE-134`):* In the vulnerable build, user-supplied `tag` is passed directly as the format string (`snprintf(buf, sizeof(buf), tag)`). Submitting `%08x.%08x.%08x.%08x` tricks `snprintf` into printing raw stack memory — leaking `"5652b62b.00000000.5652b629.004005f5"`. *Fix:* Strict character allowlist (`[a-zA-Z0-9._-]`), constant format specifier `"%s"`, and `-Werror=format-security`.
-2. *Stack Buffer Overflow (`CWE-121`):* Unbounded `strcpy` copies any payload into a 64-byte stack buffer. Sending 160 `'B'` (`0x42`) characters overwrites the adjacent stack guard variable from `0x41414141` to `0x42424242` (`memory_corrupted: true`, exit `3`). *Fix:* Explicit `strnlen` bounds check, `memcpy` strictly capped below buffer size, and `explicit_bzero` memory scrubbing before return.
-3. *16-Bit Integer Overflow (`CWE-190`):* Multiplying `count = 256` by `item_size = 256` inside a `uint16_t` wraps modulo `65,536` to `0`, silently bypassing the `MAX_FRAME_BYTES` check. *Fix:* `uint32_t` parsing with `__builtin_mul_overflow`, rejecting any overflow or oversized frame (`INTEGER_OVERFLOW_OR_LIMIT`).
+1. *Format String Vulnerability (`CWE-134`).* The comparison build uses a user-controlled format string. The hardened parser validates the tag and uses a constant format specifier.
+2. *Stack Buffer Overflow (`CWE-121`).* The comparison build uses an unbounded stack copy. The hardened parser bounds the copy and clears the temporary buffer.
+3. *Integer Overflow (`CWE-190`).* Narrow multiplication can wrap before length validation. The hardened parser uses wider arithmetic, checks for overflow, and rejects oversized frames.
 
 == Binary Hardening Audit (`checksec 3.2.0` & `readelf -l`)
 
@@ -402,7 +402,7 @@ To demonstrate both *exploitation risk* and *modern mitigation*, `src/native/tel
   [NX / Stack], [Disabled (`RWE`)], [*Enabled (`RW`)*], [Blocks executing injected data on the stack.],
   [PIE / ASLR], [PIE Disabled], [*PIE Enabled*], [Randomizes executable load address each run.],
   [FORTIFY], [No (0/5)], [*Yes (2/5)*], [Adds compile/runtime bounds checks to libc calls.],
-  [Sandbox], [N/A (CLI only)], [*gVisor + No Shell*], [stdin pipe, 2s timeout, `runsc` kernel isolation.],
+  [Sandbox], [N/A (CLI only)], [*Bounded subprocess*], [stdin pipe, 2s timeout, production gVisor RuntimeClass.],
 )
 
 // ===================== SECTION 7 =====================
@@ -413,30 +413,30 @@ Hardening application code is insufficient if the container runs as `root` with 
 
 == Hardened Docker Architecture (`/docker`)
 
-- *Multi-Stage Build (`docker/Dockerfile.api`):* Stage 1 (`debian:12.8-slim`) compiles `telemetry_parser_hardened` with full GCC hardening flags; Stage 2 (`python:3.12.8-slim-bookworm`) copies only the compiled read-only binary (`chmod 0555`) and Python dependencies — removing `gcc`, `make`, and headers from production images.
+- *Multi-Stage Build (`docker/Dockerfile.api`):* The pinned Debian 13 builder compiles the C parser. Separate stages install pinned Python dependencies and train the AI model. The Python 3.12.16 runtime images carry the built application artifacts and omit the C build toolchain.
 - *Non-Root & Read-Only:* Containers execute as unprivileged `USER 10001:10001` with `read_only: true`, `no-new-privileges:true`, `cap_drop: [ALL]`, resource limits, and explicit `HEALTHCHECK` probes.
-- *Network Segmentation (`docker-compose.hardened.yml`):* Isolates services across four bridge networks — `edge_net`, `core_net` (internal), `data_net` (internal), and `siem_net` (internal) — preventing external callers from reaching Redis, Vault, OPA, or Kafka directly.
+- *Network Segmentation (`docker-compose.hardened.yml`):* Isolates services across four bridge networks — `edge_net`, `core_net` (internal), `data_net` (internal), and `siem_net` (internal) — limiting communication between service groups. The lab publishes Vault for Terraform on host loopback.
 
 == Kubernetes Security & Helm Packaging (`/k8s`)
 
 - *Pod Security Standards (`00-namespace-pss.yaml`):* Namespace `aegis-prod` sets `enforce: restricted`, `audit: restricted`, and `warn: restricted`.
 - *Least-Privilege RBAC (`01-rbac.yaml`):* Disables automatic token mounting (`automountServiceAccountToken: false`) and grants read access only to the named runtime `ConfigMap`.
-- *Default-Deny Networking (`02-network-policies.yaml`):* Blocks all pod ingress and egress by default, then explicitly allows only required ports (`8443`, `8181`, `6379`, `9093`, `8200`, DNS `53`).
-- *gVisor Sandboxing (`03-runtimeclass.yaml`):* Assigns `runtimeClassName: aegis-gvisor-sandbox` (`runsc`) to isolate system calls for pods handling untrusted binary frames.
+- *Default-Deny Networking (`02-network-policies.yaml`):* Declares default-deny ingress and egress with narrowly scoped allow rules (`8443`, `8181`, `6379`, `9093`, `8200`, DNS `53`).
+- *gVisor Sandboxing (`03-runtimeclass.yaml`):* Declares `aegis-gvisor-sandbox` (`runsc`) for production. The kind lab uses the node runtime.
 - *Helm Chart (`k8s/helm/aegis-platform/`):* Templates deployments, services, service accounts, and NetworkPolicies cleanly (`helm lint`: *0 charts failed*).
 
 == Policy-as-Code: Kyverno v1.20 (CEL) and OPA Gatekeeper
 
-Both engines enforce cluster guardrails automatically at admission time:
+The admission engines protect the `aegis-prod` namespace:
 - *Kyverno v1.20 (`k8s/policies/kyverno-policies.yaml`):* Uses modern `policies.kyverno.io/v1 ValidatingPolicy` CEL expressions (migrated off legacy `ClusterPolicy`, which Kyverno 1.20 removed) enforcing `runAsNonRoot: true`, `readOnlyRootFilesystem: true`, `allowPrivilegeEscalation: false`, `capabilities.drop: ["ALL"]`, and forbidding `:latest` tags. Verified result: *`pass: 10, fail: 0, warn: 0, error: 0`*.
-- *OPA Gatekeeper & Rego (`k8s/policies/`):* Enforces identical invariants via `ConstraintTemplate` + unit-tested `k8s_admission.rego` (`opa test`: *`PASS: 9/9`*).
+- *OPA Gatekeeper & Rego (`k8s/policies/`):* Enforces container settings and pinned image references through a constraint that covers Pods and Deployments.
 
 == Terraform + HashiCorp Vault Infrastructure-as-Code (`/iac`)
 
 Rather than configuring Vault manually in a GUI, `iac/vault.tf`, `iac/kubernetes.tf`, and `iac/data_plane.tf` define the entire security control plane as version-controlled code:
 - Enables `kv-v2` secrets (`secret/aegis/runtime`), `transit` AES-256-GCM encryption (`aegis-dek` with `deletion_allowed = false`, `exportable = false`, and automatic rotation), and `pki_int` (ECDSA P-384 short-lived mTLS certs).
 - Configures Vault's *Kubernetes Auth backend* bound strictly to `aegis-api-sa` in `aegis-prod` with a least-privilege policy (`read` runtime secrets, `update` datakey/rotate only).
-- Verified via `terraform fmt -check` and `terraform init -backend=false && terraform validate`: *`Success! The configuration is valid.`*
+- The live apply added 14 resources, changed the existing KV mount, and destroyed zero resources. The state file stays local.
 
 // ===================== SECTION 8 =====================
 #pagebreak()
@@ -481,9 +481,9 @@ Rule-based filters catch known signatures, while machine learning detects unusua
 #pagebreak()
 = Empirical Verification Results and Live Evaluation
 
-Every result below was produced directly by executing the installed workspace tools and live daemons — no mock or placeholder metrics are used.
+The standalone pipeline baseline and the later live container checks measure different targets.
 
-== Automated Pipeline Scoreboard (`ci/run_local_pipeline.sh` — Exit Code 0)
+== Standalone Pipeline Baseline
 
 #table(
   columns: (1.45fr, 0.85fr, 2.0fr, 0.55fr),
@@ -503,31 +503,20 @@ Every result below was produced directly by executing the installed workspace to
 
 *Real Security Findings Remediated:* (1) Initial `trivy fs` caught *10 CVEs (1 Critical, 9 High)* in older pins (`PyJWT 2.10.1`, `cryptography 44.0.0`); upgrading to `2.15.1` and `51.0.1` eliminated all 10. (2) Initial Bandit flagged `B301` (`pickle.loads`); replacing it with SHA-256-verified `joblib` reduced Medium/High findings to *0*.
 
-== Live Red Team vs. Blue Team Simulation & Web Console (`./run_live_demo.sh`)
-
-All 4 daemons ran live simultaneously: `hashicorp-vault-live` (`:18200`), `redis-tls13-live` (`:16379`), `opa-server-live` (`:18181`, `0.31–0.96 ms` latency), and the FastAPI gateway + interactive monochrome Web Console (`http://127.0.0.1:18080/`). All `11/11` scenarios passed repeatedly with zero console errors:
+== Live Container and Runtime Evidence
 
 #table(
-  columns: (0.45fr, 1.5fr, 0.72fr, 0.55fr, 1.68fr),
-  [*ID*], [*Attack / Defense Scenario*], [*MITRE*], [*HTTP*], [*Verified Result*],
-  [T1], [JWT `alg:none` forgery], [T1550.001], [`401`], [Rejected (`Rejected algorithm: none`)],
-  [T2], [Auditor → Confidential (BLP)], [T1078], [`403`], [OPA denied (`insufficient_clearance_blp`)],
-  [T3], [SQL injection search], [T1190], [`400`], [Blocked (`sqli_attempt`)],
-  [T4], [XSS payload create], [T1189], [`400`], [Blocked (`xss_attempt`)],
-  [T5], [CSRF key rotation bypass], [T1552], [`403`], [OPA denied (`csrf_token_missing_or_invalid`)],
-  [T6], [SSRF cloud metadata probe], [T1552.005], [`400`], [Blocked + SOAR quarantine & JTI revoke],
-  [T7], [Credential stuffing (x6)], [T1110.001], [`403`], [`401 x5` then `403` quarantined],
-  [T8], [Binary format string], [T1203], [`400`], [Hardened rejected; vuln leaked stack hex],
-  [T9], [Binary stack overflow (160x B)], [T1203], [`400`], [Hardened rejected; vuln corrupted `0x42424242`],
-  [T10], [AI high-entropy anomaly], [T1071], [`200`], [Flagged `risk_score=0.8531` + SOAR],
-  [B1], [Authorized Vault key rotation], [Defense], [`200`], [Live Transit rotated `v1` → `v2` (and `v3+`)],
+  columns: (1.2fr, 2.7fr, 1.1fr),
+  [*Check*], [*Measured result*], [*Evidence*],
+  [Docker and Trivy], [Both Dockerfiles linted cleanly. Each image had 53 High and 0 Critical findings. Trivy listed no fixes.], [`trivy_*_image.json`],
+  [Compose gateway], [Six defensive checks passed. TLS 1.3 verified. OPA allowed internal access and denied restricted access.], [`compose_smoke.json`],
+  [Kafka and Loki], [SCRAM-SHA-512 over TLS carried signed events. Worker LEEF 2.0 records arrived in Loki via Promtail.], [`kafka_worker_live.txt`],
+  [kind admission], [Kubernetes v1.37.0 hosted the API and worker. PSS, Kyverno, and Gatekeeper each denied a violating server-side dry run.], [`kind_admission.txt`],
+  [Terraform], [14 added, 1 changed, 0 destroyed against Vault and kind.], [`terraform_live_apply.txt`],
+  [Falco and ZAP], [Falco modern eBPF captured a Critical shell canary. Five passive ZAP requests yielded one informational cache-control alert type.], [`falco_live.txt`, `zap_passive.json`],
 )
 
-```text
-LEEF:2.0|COMSATS-Aegis|ZeroTrustPlatform|1.0|BINARY_EXPLOIT_BLOCKED|devTime=Dec 25 2026 13:16:13 sev=9 src=198.51.100.77 mitreTechnique=T1203 msg=Hardened C parser blocked frame (FORMAT_OR_INVALID_TAG, len=42, fmt=4) entropy=4.166
-LEEF:2.0|COMSATS-Aegis|ZeroTrustPlatform|1.0|AI_HIGH_RISK_ANOMALY|devTime=Dec 25 2026 13:16:13 sev=9 src=198.51.100.88 mitreTechnique=T1071 msg=AI ensemble detected anomaly risk_score=0.8531 aiScore=0.8531
-LEEF:2.0|COMSATS-Aegis|ZeroTrustPlatform|1.0|KEY_ROTATED|devTime=Dec 25 2026 13:16:13 sev=3 src=10.0.10.10 mitreTechnique=T1552 msg=AES-256-GCM DEK rotated to vault-v3-5376de53 (hashicorp-vault-live)
-```
+Raw evidence is under `reports/raw/`. The kind API health check exercises its local HTTPS endpoint. The live Vault, Redis, and OPA integration checks ran on Compose.
 
 // ===================== SECTION 10 =====================
 #pagebreak()
@@ -548,15 +537,14 @@ To demonstrate readiness for real enterprise governance, Aegis maps every implem
   [MITRE ATT&CK], [13 threats mapped (`T1040`, `T1071`, `T1078`, `T1110`, `T1189`, `T1190`, `T1203`, `T1550`, `T1552`, `T1611`) with SOAR.], [`docs/02_*`, `monitor/qradar/`],
 )
 
-== Honest Scope Boundaries and Enterprise Deployment Notes
+== Deployment Scope
 
-Two components have documented environment boundaries outside an unprivileged Linux workstation:
-1. *Docker Daemon & Live Kubernetes Cluster:* Starting Docker on Arch Linux requires host `sudo` privileges (`pacman` + `systemctl`). All Dockerfiles, hardened Compose topologies, Kubernetes manifests, Helm charts, Kyverno CEL policies, and OPA Gatekeeper constraints are complete and statically verified via `hadolint`, `trivy config`, `kyverno apply`, `opa test`, and `helm lint`.
-2. *Commercial IBM QRadar Console:* A full QRadar virtual appliance requires proprietary licensing and 24--32 GB dedicated RAM. Aegis emits real *LEEF 2.0* syslog events, ships ready-to-import DSM XML (`aegis_custom_dsm.xml`), AQL hunting queries, and SOAR playbooks, and pairs them with a live local correlation and containment engine so the entire detection-to-response loop runs interactively on a laptop.
+- The kind session used the node runtime and verified workload readiness and admission. The production entry points declare the gVisor RuntimeClass. The Compose Vault service used dev mode on the lab host.
+- The workstation ran local correlation and SOAR plus LEEF 2.0 logging. A full IBM QRadar appliance requires commercial licensing and additional resources. The repository includes the DSM XML, AQL queries, and SOAR playbooks.
 
 == Conclusion
 
-The Aegis platform confirms that defense-in-depth is practical, testable, and understandable when designed in from the start of the SSDLC. Every layer — from a single line of C checking integer multiplication overflow to Terraform provisioning HashiCorp Vault and Kyverno enforcing restricted Kubernetes pods — works together and produces auditable evidence. With one command (`./run_live_demo.sh`), reviewers can authenticate, encrypt and decrypt records, rotate live Vault keys, replay 11 attack scenarios, compare vulnerable vs. hardened native binaries side by side, and inspect live QRadar `LEEF 2.0` telemetry and SOAR containment actions in real time.
+The lab verified the path from an OPA policy decision through signed Kafka delivery, AI scoring, and LEEF collection in Loki. The Kubernetes admission denials, successful Terraform apply, Falco canary, and passive ZAP result document the exercised runtime controls. The image advisories and passive scan scope remain visible in the evidence.
 
 #v(14mm)
 #line(length: 100%, stroke: 0.5pt + luma(170))

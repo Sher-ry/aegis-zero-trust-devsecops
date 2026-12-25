@@ -7,25 +7,52 @@ spec:
     spec:
       names:
         kind: K8sAegisRestrictedPod
+      validation:
+        openAPIV3Schema:
+          type: object
   targets:
     - target: admission.k8s.gatekeeper.sh
       rego: |
         package k8saegisrestrictedpod
 
+        pod_spec = spec {
+          input.review.kind.kind == "Deployment"
+          spec := input.review.object.spec.template.spec
+        }
+
+        pod_spec = spec {
+          input.review.kind.kind == "Pod"
+          spec := input.review.object.spec
+        }
+
+        containers := array.concat(
+          object.get(pod_spec, "containers", []),
+          array.concat(object.get(pod_spec, "initContainers", []), object.get(pod_spec, "ephemeralContainers", [])),
+        )
+
         violation[{"msg": msg}] {
-          c := input.review.object.spec.template.spec.containers[_]
-          not c.securityContext.readOnlyRootFilesystem
+          c := containers[_]
+          object.get(c, ["securityContext", "readOnlyRootFilesystem"], false) != true
           msg := sprintf("Container %v must set readOnlyRootFilesystem=true", [c.name])
         }
 
         violation[{"msg": msg}] {
-          c := input.review.object.spec.template.spec.containers[_]
-          c.securityContext.allowPrivilegeEscalation != false
+          c := containers[_]
+          object.get(c, ["securityContext", "allowPrivilegeEscalation"], true) != false
           msg := sprintf("Container %v must set allowPrivilegeEscalation=false", [c.name])
         }
 
         violation[{"msg": msg}] {
-          c := input.review.object.spec.template.spec.containers[_]
+          c := containers[_]
+          not contains(c.image, "@")
+          name := split(c.image, "/")
+          image := name[count(name) - 1]
+          not regex.match(":[^:]+$", image)
+          msg := sprintf("Container %v must use an explicit image tag or digest", [c.name])
+        }
+
+        violation[{"msg": msg}] {
+          c := containers[_]
           endswith(c.image, ":latest")
           msg := sprintf("Container %v must not use :latest tag", [c.name])
         }

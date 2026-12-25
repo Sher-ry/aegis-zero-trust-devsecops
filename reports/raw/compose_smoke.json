@@ -1,0 +1,35 @@
+{
+  "checks_passed": 6,
+  "checks": [
+    {
+      "check": "live integrations over verified API TLS",
+      "status": 200,
+      "modes": {
+        "vault_mode": "hashicorp-vault-live",
+        "redis_mode": "redis-tls13-live",
+        "kafka_mode": "apache-kafka-sasl-ssl-live",
+        "opa_last_engine": "opa-server-live"
+      }
+    },
+    {
+      "check": "OIDC discovery and JWKS",
+      "status": 200
+    },
+    {
+      "check": "anonymous ledger request",
+      "status": 401
+    },
+    {
+      "check": "demo auditor authentication",
+      "status": 200
+    },
+    {
+      "check": "auditor reads internal ledger",
+      "status": 200
+    },
+    {
+      "check": "auditor denied restricted ledger access",
+      "status": 403
+    }
+  ]
+}

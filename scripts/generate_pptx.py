@@ -5,6 +5,7 @@ using python-pptx with exact aspect-ratio diagram embedding and presenter notes.
 """
 from __future__ import annotations
 
+from argparse import ArgumentParser
 from pathlib import Path
 from typing import Iterable, List, Optional, Sequence, Tuple
 
@@ -19,7 +20,7 @@ from pptx.util import Inches, Pt
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT_PPTX = ROOT / "reports" / "Defense_Presentation_Slides.pptx"
-LOGO_PNG = ROOT / "docs" / "assets" / "comsats_logo.png"
+LOGO_PNG = ROOT / "docs" / "assets" / "comsats_logo_mono.png"
 DIAGRAMS = ROOT / "docs" / "assets" / "diagrams_png"
 
 # Strict monochrome academic palette
@@ -289,7 +290,7 @@ def _setup_content_slide(prs: Presentation, slide_num: int, title: str, subtitle
     return slide
 
 
-def build_presentation() -> Path:
+def build_presentation(output: Path = OUT_PPTX) -> Path:
     prs = Presentation()
     prs.slide_width = SLIDE_W
     prs.slide_height = SLIDE_H
@@ -509,13 +510,13 @@ def build_presentation() -> Path:
         1.68,
         [
             ("Format String (CWE-134):", "Vulnerable leaked 5652b62b.00000000.5652b629.004005f5; hardened rejected FORMAT_OR_INVALID_TAG (HTTP 400)."),
-            ("Stack Overflow (CWE-121):", "160x 'B' corrupted guard 0x41414141 -> 0x42424242 in vuln build; hardened rejected safely via bounded memcpy."),
-            ("Integer Wrap (CWE-190):", "256 x 256 wrapped to 0 in uint16_t vuln build; hardened blocked via __builtin_mul_overflow."),
+            ("Stack Overflow (CWE-121):", "An unbounded copy can corrupt the stack. Length validation and bounded copying control this risk."),
+            ("Integer Wrap (CWE-190):", "Narrow arithmetic can wrap. The hardened parser checks for overflow before accepting the frame size."),
         ],
         size=13,
         space_after=6,
     )
-    _add_notes(s9, "Point out that both binaries are real compiled ELF x86-64 executables audited locally with checksec 3.2.0 and readelf -l. You can demo T8 and T9 live side-by-side inside the web console.")
+    _add_notes(s9, "Point out that both binaries are real compiled ELF x86-64 executables audited locally with checksec 3.2.0 and readelf -l. Show the hardened build's measured protections.")
 
     # ---------------- Slide 10: Docker, K8s, Policy-as-Code & IaC ----------------
     s10 = _setup_content_slide(prs, 10, "9. Docker, Kubernetes, Policy-as-Code & Terraform IaC", "Declarative hardening aligned with CIS Docker & Kubernetes Benchmarks")
@@ -528,10 +529,10 @@ def build_presentation() -> Path:
         [0.24, 0.76],
         ["Layer", "Implemented Controls & Verification"],
         [
-            ["Docker Multi-Stage", "Builds C binary in debian:12.8-slim; runs as UID 10001 in python:3.12.8-slim-bookworm with read_only: true, cap_drop: [ALL], no-new-privileges. Hadolint: 0 warnings."],
-            ["Kubernetes Manifests", "Namespace aegis-prod enforces PSS restricted, automountServiceAccountToken: false, default-deny NetworkPolicy, gVisor RuntimeClass (runsc), quotas, and probes."],
-            ["Policy-as-Code + Helm", "Modern Kyverno v1.20 CEL ValidatingPolicy (pass: 10, fail: 0) + OPA Gatekeeper & Rego tests (PASS: 9/9) + Helm chart (helm lint: 0 failed)."],
-            ["Terraform + Vault IaC", "Provisions Vault kv-v2, transit AES-256-GCM rotation, pki_int EC P-384, K8s Auth, and K8s quotas. terraform validate: valid; Trivy Config: 0 High/Critical."],
+            ["Docker Multi-Stage", "Both images use Python 3.12.16 and run as UID 10001 with read-only root filesystems and no added capabilities. Hadolint passed both Dockerfiles."],
+            ["Kubernetes Manifests", "The kind cluster ran two Ready API replicas and a Ready Kafka worker in aegis-prod. The namespace applies restricted PSS, RBAC and default-deny NetworkPolicy objects."],
+            ["Policy-as-Code + Helm", "PSS, Kyverno v1.20, and Gatekeeper v3.24 each denied a policy-violating dry run. The Helm chart passed lint and rendering."],
+            ["Terraform + Vault IaC", "Live apply against Vault and kind added 14 resources, changed the existing KV mount and destroyed zero resources."],
         ],
         font_size=12.5,
         header_size=12.5,
@@ -543,7 +544,7 @@ def build_presentation() -> Path:
         5.30,
         12.13,
         1.15,
-        "Note on Host Docker Daemon: Starting Docker requires sudo privileges on Arch Linux, so runtime validation runs natively on Linux while all Dockerfiles, Compose, K8s, Helm, Kyverno, OPA, and Terraform configs pass full local static/policy verification.",
+        "Trivy found 53 High and 0 Critical findings per image. The scanner listed no fixed versions. The kind lab used its node runtime.",
         size=12.5,
         color=MUTED,
     )
@@ -636,9 +637,9 @@ def build_presentation() -> Path:
         [0.24, 0.76],
         ["Component", "Capabilities & Artifacts"],
         [
-            ["Prometheus & Grafana", "Gateway exports live /metrics counters; promtool validates 5 alert rules (AuthFailure, BinaryExploit, SSRFProbe, AIAnomalySpike, SOARQuarantine)."],
-            ["Falco Runtime Security", "4 custom syscall rules detect container shells, child processes from telemetry_parser_hardened, unauthorized TLS key reads, and 169.254.169.254 traffic."],
-            ["Loki & Promtail", "Centralized log aggregation tailing and shipping structured QRadar LEEF 2.0 streams directly from runtime/logs/qradar_leef.log."],
+            ["Prometheus & Grafana", "Prometheus scraped the gateway over TLS. Grafana reported a healthy database. Five Prometheus alert rules passed static validation."],
+            ["Falco Runtime Security", "Falco 0.45.2 opened its modern eBPF syscall source. An authorized no-op shell invocation triggered a Critical Aegis alert."],
+            ["Loki & Promtail", "Promtail forwarded gateway and Kafka worker LEEF 2.0 records. Loki received both streams."],
             ["IBM QRadar & SOAR", "Emits authentic LEEF 2.0 syslog events + custom DSM XML (aegis_custom_dsm.xml) + 4 AQL threat-hunting queries + 4 automated SOAR playbooks (PB-001..PB-004)."],
         ],
         font_size=12.5,
@@ -651,68 +652,41 @@ def build_presentation() -> Path:
         5.20,
         12.13,
         1.40,
-        "Sample Captured LEEF 2.0 Alert:\nLEEF:2.0|COMSATS-Aegis|ZeroTrustPlatform|1.0|BINARY_EXPLOIT_BLOCKED|devTime=Dec 25 2026 13:16:13\nsev=9  src=198.51.100.77  mitreTechnique=T1203  msg=Blocked frame (FORMAT_OR_INVALID_TAG)",
+        "Live Kafka worker record\nLEEF:2.0|COMSATS-Aegis|ZeroTrustWorker|1.0|AI_STREAM_SCORED|\nTopic aegis.siem.alerts   Event OPA_POLICY_DENY   AI score 0.1831",
         size=12,
         color=DARK,
         font="Liberation Mono",
     )
     _add_notes(s13, "Note that full IBM QRadar is a commercial appliance requiring enterprise licensing and 24-32 GB RAM. We solve this honestly with genuine LEEF 2.0 logs, DSM XML, AQL queries, and a live local correlation + SOAR containment engine.")
 
-    # ---------------- Slide 14: Empirical Pipeline & Live Red/Blue Results ----------------
-    s14 = _setup_content_slide(prs, 14, "13. Empirical Verification & Live Red / Blue Results", "100% pass rate across automated CI gates and live multi-daemon attack simulation")
+    # ---------------- Slide 14: Live Defensive Verification ----------------
+    s14 = _setup_content_slide(prs, 14, "13. Live Defensive Verification", "Compose API access, runtime telemetry, and passive DAST")
     _add_table(
         s14,
         0.6,
         1.38,
-        5.85,
+        12.13,
         0.48,
-        [0.52, 0.48],
-        ["Automated Pipeline Gate", "Verified Result"],
+        [0.38, 0.62],
+        ["Measured check", "Observed result"],
         [
-            ["Bandit SAST (2,844 LOC)", "0 High / 0 Medium"],
-            ["Trivy FS (vulns + secrets)", "0 Vulns / 0 Secrets"],
-            ["Hadolint & Trivy Config", "0 Warn / 0 High-Crit"],
-            ["OPA Rego Unit Tests", "PASS: 9/9"],
-            ["Kyverno v1.20 CEL", "pass: 10, fail: 0"],
-            ["Helm Lint & TF Validate", "0 Failed / Valid"],
-            ["promtool & pytest Suite", "5 Rules / 14/14 Pass"],
+            ["API transport and service modes", "TLS 1.3 with the lab CA. Vault, Redis, Kafka and OPA were live."],
+            ["OIDC discovery and anonymous access", "Discovery and JWKS returned 200. Anonymous ledger access returned 401."],
+            ["Auditor authentication and internal read", "Both returned HTTP 200. The session used live TLS Redis."],
+            ["Restricted ledger access", "Live OPA enforcement returned HTTP 403."],
+            ["Kafka worker and Loki", "Signed authentication and SIEM events were scored and exported as LEEF 2.0."],
+            ["ZAP 2.17.1 passive baseline", "Five routes. One informational cache-control alert type across four responses."],
         ],
-        font_size=12,
-        header_size=12,
-        header_h=0.42,
-    )
-    _add_table(
-        s14,
-        6.88,
-        1.38,
-        5.85,
-        0.48,
-        [0.58, 0.42],
-        ["Live Red / Blue (4 Daemons)", "HTTP / Outcome"],
-        [
-            ["T1: JWT alg:none forgery", "401 Rejected"],
-            ["T2: OPA BLP escalation", "403 Denied"],
-            ["T3-T4: SQLi & XSS probes", "400 Blocked"],
-            ["T5: CSRF key rotation", "403 Denied"],
-            ["T6: SSRF metadata probe", "400 + SOAR"],
-            ["T7: Credential stuffing (x6)", "401x5 -> 403"],
-            ["T8-T10 & B1: Binary/AI/Vault", "All Pass (11/11)"],
-        ],
-        font_size=12,
-        header_size=12,
+        font_size=12.5,
+        header_size=12.5,
         header_h=0.42,
     )
     _add_text(
-        s14,
-        0.6,
-        5.52,
-        12.13,
-        1.15,
-        "Live Browser QA: Verified 0 JavaScript console errors, all 5 daemon health cards live (hashicorp-vault-live, redis-tls13-live, opa-server-live), side-by-side binary comparison, back-to-back idempotent 11/11 suite runs, and live Vault key rotation v1 -> v2 -> v3+.",
-        size=13,
-        color=DARK,
+        s14, 0.6, 5.30, 12.13, 0.82,
+        "Six Compose smoke checks passed. Runtime evidence is indexed in reports/raw/.",
+        size=13, color=DARK,
     )
-    _add_notes(s14, "Summarize the concrete measured numbers: 0 High/Critical across all scanners, 14/14 pytest tests, 11/11 live Red/Blue scenarios verified both via CLI and directly inside the browser.")
+    _add_notes(s14, "Explain the six defensive checks and the five-route scope of the passive ZAP run. Show the OPA denial and corresponding Kafka worker LEEF record.")
 
     # ---------------- Slide 15: Compliance & Live Demo ----------------
     s15 = _setup_content_slide(prs, 15, "14. Multi-Framework Compliance & Live Demonstration", "Mapping across international standards and quick commands for oral defense")
@@ -742,20 +716,22 @@ def build_presentation() -> Path:
         5.08,
         12.13,
         0.82,
-        "./run_live_demo.sh              # Starts Vault, TLS Redis, OPA & Web Console (http://127.0.0.1:18080/)\n./ci/run_local_pipeline.sh      # Runs all 10 automated SAST, IaC, Policy & pytest gates",
+        "curl --cacert runtime/certs/ca.crt https://localhost:8443/health\nkubectl --kubeconfig runtime/aegis.kubeconfig -n aegis-prod get pods",
         size=12.5,
         color=DARK,
         font="Liberation Mono",
         align=PP_ALIGN.CENTER,
     )
     _add_text(s15, 0.6, 6.12, 12.13, 0.38, "Thank You — Questions & Live Demonstration", size=14, bold=True, color=MUTED, align=PP_ALIGN.CENTER)
-    _add_notes(s15, "Switch immediately to the browser at http://127.0.0.1:18080/ to demonstrate live Vault key rotation, T8 binary format string side-by-side comparison, and the 11/11 Red vs Blue suite.")
+    _add_notes(s15, "Show the Compose API health and how the denial appears in the Kafka worker and Loki evidence.")
 
-    OUT_PPTX.parent.mkdir(parents=True, exist_ok=True)
-    prs.save(str(OUT_PPTX))
-    return OUT_PPTX
+    output.parent.mkdir(parents=True, exist_ok=True)
+    prs.save(str(output))
+    return output
 
 
 if __name__ == "__main__":
-    out = build_presentation()
+    parser = ArgumentParser(description=__doc__)
+    parser.add_argument("--output", type=Path, default=OUT_PPTX)
+    out = build_presentation(parser.parse_args().output)
     print(f"Generated {out} ({out.stat().st_size} bytes)")

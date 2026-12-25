@@ -1,0 +1,36 @@
+env:
+  contexts:
+    - name: Aegis local lab
+      urls:
+        - https://aegis-api:8443
+  parameters:
+    failOnError: true
+    failOnWarning: false
+
+jobs:
+  - type: requestor
+    requests:
+      - url: https://aegis-api:8443/health
+        method: GET
+        responseCode: 200
+      - url: https://aegis-api:8443/.well-known/openid-configuration
+        method: GET
+        responseCode: 200
+      - url: https://aegis-api:8443/.well-known/jwks.json
+        method: GET
+        responseCode: 200
+      - url: https://aegis-api:8443/openapi.json
+        method: GET
+        responseCode: 200
+      - url: https://aegis-api:8443/api/v1/ledger/records
+        method: GET
+        responseCode: 401
+  - type: passiveScan-wait
+    parameters:
+      maxDuration: 2
+  - type: report
+    parameters:
+      template: traditional-json
+      reportDir: /zap/wrk
+      reportFile: zap_passive
+      reportTitle: Aegis API passive baseline

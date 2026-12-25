@@ -1,84 +1,100 @@
-# CIS Docker Benchmark Hardened Compose Topology
 name: aegis-platform
+
+x-hardened: &hardened
+  read_only: true
+  security_opt: [no-new-privileges:true]
+  cap_drop: [ALL]
+
+x-stream-env: &stream-env
+  AEGIS_KAFKA_BOOTSTRAP: kafka:9093
+  AEGIS_EVENT_SIGNING_KEY: ${AEGIS_EVENT_SIGNING_KEY:?run scripts/prepare_compose.sh}
 
 services:
   api:
+    <<: *hardened
     build:
       context: ..
       dockerfile: docker/Dockerfile.api
-    image: ghcr.io/comsats-cyc386/aegis-api:1.0.0
-    read_only: true
+    image: aegis-api:1.0.0
     user: "10001:10001"
-    security_opt:
-      - no-new-privileges:true
-    cap_drop:
-      - ALL
     tmpfs:
-      - /tmp:rw,noexec,nosuid,size=64m
-      - /var/lib/aegis/logs:rw,noexec,nosuid,size=128m
-      - /var/lib/aegis/data:rw,noexec,nosuid,size=128m
+      - /tmp:rw,noexec,nosuid,nodev,size=64m
+      - /app/runtime/data:rw,noexec,nosuid,nodev,uid=10001,gid=10001,mode=0700,size=128m
+    volumes:
+      - ../runtime/certs/ca.crt:/app/runtime/certs/ca.crt:ro
+      - ../runtime/certs/server.crt:/app/runtime/certs/server.crt:ro
+      - ../runtime/certs/server.key:/app/runtime/certs/server.key:ro
+      - ../runtime/compose/logs:/app/runtime/logs
     environment:
+      <<: *stream-env
       AEGIS_VAULT_ADDR: http://vault:8200
+      AEGIS_VAULT_TOKEN: ${VAULT_DEV_ROOT_TOKEN_ID:?run scripts/prepare_compose.sh}
       AEGIS_OPA_URL: http://opa:8181
       AEGIS_REDIS_HOST: redis-tls
       AEGIS_REDIS_PORT: "6379"
-      AEGIS_KAFKA_BOOTSTRAP: kafka:9093
+      AEGIS_REDIS_PASSWORD: ${REDIS_PASSWORD:?run scripts/prepare_compose.sh}
+      AEGIS_KAFKA_LIVE: "1"
+      AEGIS_KAFKA_USER: aegis_producer
+      AEGIS_KAFKA_PASSWORD: ${KAFKA_PRODUCER_PASSWORD:?run scripts/prepare_compose.sh}
       AEGIS_ALLOW_DEMO_IP_HEADER: "0"
-    ports:
-      - "127.0.0.1:8443:8443"
+      AEGIS_DEMO_CONSOLE_ENABLED: "0"
+    ports: ["127.0.0.1:8443:8443"]
     networks:
-      - edge_net
-      - core_net
-      - data_net
-      - siem_net
-    deploy:
-      resources:
-        limits:
-          cpus: "1.0"
-          memory: 512M
+      edge_net:
+        aliases: [aegis-api]
+      core_net:
+      data_net:
+      siem_net:
+        aliases: [aegis-api]
     depends_on:
-      - opa
-      - redis-tls
-      - vault
+      opa:
+        condition: service_started
+      redis-tls:
+        condition: service_healthy
+      vault:
+        condition: service_healthy
+      kafka-topics:
+        condition: service_completed_successfully
+    mem_limit: 512m
+    cpus: 1.0
 
   worker:
+    <<: *hardened
     build:
       context: ..
       dockerfile: docker/Dockerfile.worker
-    image: ghcr.io/comsats-cyc386/aegis-worker:1.0.0
-    read_only: true
+    image: aegis-worker:1.0.0
     user: "10001:10001"
-    security_opt:
-      - no-new-privileges:true
-    cap_drop:
-      - ALL
     tmpfs:
-      - /tmp:rw,noexec,nosuid,size=64m
-    networks:
-      - core_net
-      - siem_net
-    deploy:
-      resources:
-        limits:
-          cpus: "1.0"
-          memory: 512M
+      - /tmp:rw,noexec,nosuid,nodev,size=64m
+    volumes:
+      - ../runtime/certs/ca.crt:/app/runtime/certs/ca.crt:ro
+      - ../runtime/compose/logs:/app/runtime/logs
+    environment:
+      <<: *stream-env
+      AEGIS_KAFKA_USER: aegis_worker
+      AEGIS_KAFKA_PASSWORD: ${KAFKA_WORKER_PASSWORD:?run scripts/prepare_compose.sh}
+      AEGIS_WORKER_LEEF_PATH: /app/runtime/logs/worker_leef.log
+    depends_on:
+      kafka-topics:
+        condition: service_completed_successfully
+    networks: [data_net]
+    mem_limit: 512m
+    cpus: 1.0
 
   opa:
-    image: openpolicyagent/opa:1.0.0-static
-    command: ["run", "--server", "--addr=0.0.0.0:8181", "/policies/authz.rego"]
-    read_only: true
+    <<: *hardened
+    image: openpolicyagent/opa:1.23.3-static
+    command: [run, --server, --addr=0.0.0.0:8181, /policies/authz.rego]
     user: "1000:1000"
-    security_opt:
-      - no-new-privileges:true
-    cap_drop:
-      - ALL
     volumes:
       - ../src/security/policies:/policies:ro
-    networks:
-      - core_net
+    networks: [core_net]
 
   redis-tls:
-    image: redis:7.4.2-alpine
+    <<: *hardened
+    image: redis:8.12.2-alpine
+    user: "999:999"
     command:
       - redis-server
       - --port
@@ -93,109 +109,152 @@ services:
       - /certs/ca.crt
       - --tls-protocols
       - TLSv1.3
-      - --requirepass
-      - "${REDIS_PASSWORD:?set REDIS_PASSWORD}"
+      - --tls-auth-clients
+      - "no"
+      - --aclfile
+      - /run/aegis/redis.acl
       - --appendonly
       - "yes"
-    read_only: true
-    security_opt:
-      - no-new-privileges:true
-    cap_drop:
-      - ALL
+    environment:
+      REDISCLI_AUTH: ${REDIS_PASSWORD:?run scripts/prepare_compose.sh}
     volumes:
-      - ../runtime/certs:/certs:ro
+      - ../runtime/certs/ca.crt:/certs/ca.crt:ro
+      - ../runtime/certs/redis.crt:/certs/redis.crt:ro
+      - ../runtime/certs/redis.key:/certs/redis.key:ro
+      - ../runtime/compose/redis.acl:/run/aegis/redis.acl:ro
       - redis_data:/data
-    networks:
-      - data_net
+    healthcheck:
+      test: [CMD-SHELL, 'redis-cli --tls --cacert /certs/ca.crt --user aegis_svc ping | grep -qx PONG']
+      interval: 5s
+      start_period: 10s
+      timeout: 3s
+      retries: 6
+    networks: [data_net]
 
   vault:
-    image: hashicorp/vault:1.18.3
-    command: ["server", "-config=/vault/config/vault.hcl"]
-    read_only: true
-    security_opt:
-      - no-new-privileges:true
-    cap_drop:
-      - ALL
-    cap_add:
-      - IPC_LOCK
-    networks:
-      - core_net
-      - data_net
+    <<: *hardened
+    image: hashicorp/vault:2.2.3
+    entrypoint: [vault]
+    command: [server, -dev, -dev-no-store-token, -dev-listen-address=0.0.0.0:8200]
+    environment:
+      VAULT_DEV_ROOT_TOKEN_ID: ${VAULT_DEV_ROOT_TOKEN_ID:?run scripts/prepare_compose.sh}
+      VAULT_ADDR: http://127.0.0.1:8200
+    healthcheck:
+      test: [CMD, vault, status]
+      interval: 5s
+      timeout: 3s
+      retries: 6
+    ports: ["127.0.0.1:18200:8200"]
+    networks: [edge_net, core_net]
 
   kafka:
-    image: apache/kafka:3.9.0
-    read_only: true
-    security_opt:
-      - no-new-privileges:true
-    cap_drop:
-      - ALL
+    <<: *hardened
+    image: apache/kafka:4.4.0
+    entrypoint: [bash, /opt/aegis/kafka-lab.sh, start]
+    env_file: ../runtime/compose/kafka-bootstrap.env
     environment:
-      KAFKA_NODE_ID: "1"
-      KAFKA_PROCESS_ROLES: broker,controller
-      KAFKA_LISTENERS: SASL_SSL://:9093,CONTROLLER://:9094
-      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
-      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,SASL_SSL:SASL_SSL
-      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9094
-      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
-    networks:
-      - data_net
-      - siem_net
+      KAFKA_HEAP_OPTS: "-Xms256m -Xmx512m"
+      LOG_DIR: /tmp
+    tmpfs:
+      - /tmp:rw,nosuid,nodev,uid=1000,gid=1000,mode=0700,size=64m
+    volumes:
+      - ./kafka-lab.sh:/opt/aegis/kafka-lab.sh:ro
+      - ../runtime/compose/kafka.properties:/run/aegis/kafka.properties:ro
+      - ../runtime/compose/kafka-admin.properties:/run/aegis/admin.properties:ro
+      - ../runtime/compose/kafka.p12:/run/aegis/kafka.p12:ro
+      - ../runtime/certs/ca.crt:/run/aegis/ca.crt:ro
+      - kafka_data:/var/lib/kafka/data
+    healthcheck:
+      test: [CMD, bash, /opt/aegis/kafka-lab.sh, ready]
+      interval: 30s
+      start_period: 40s
+      timeout: 15s
+      retries: 5
+    networks: [data_net]
+
+  kafka-topics:
+    <<: *hardened
+    image: apache/kafka:4.4.0
+    entrypoint: [bash, /opt/aegis/kafka-lab.sh, topics]
+    environment:
+      KAFKA_HEAP_OPTS: "-Xms128m -Xmx256m"
+      LOG_DIR: /tmp
+    tmpfs:
+      - /tmp:rw,nosuid,nodev,uid=1000,gid=1000,mode=0700,size=64m
+    volumes:
+      - ./kafka-lab.sh:/opt/aegis/kafka-lab.sh:ro
+      - ../runtime/compose/kafka-admin.properties:/run/aegis/admin.properties:ro
+      - ../runtime/certs/ca.crt:/run/aegis/ca.crt:ro
+    depends_on:
+      kafka:
+        condition: service_healthy
+    networks: [data_net]
 
   prometheus:
-    image: prom/prometheus:v3.0.1
-    read_only: true
-    security_opt:
-      - no-new-privileges:true
-    cap_drop:
-      - ALL
+    <<: *hardened
+    image: prom/prometheus:v3.17.0
     volumes:
       - ../monitor/prometheus:/etc/prometheus:ro
+      - ../runtime/certs/ca.crt:/etc/aegis/certs/ca.crt:ro
       - prom_data:/prometheus
-    networks:
-      - siem_net
+    ports: ["127.0.0.1:19090:9090"]
+    networks: [edge_net, siem_net]
 
   grafana:
-    image: grafana/grafana:11.4.0
-    read_only: true
-    security_opt:
-      - no-new-privileges:true
-    cap_drop:
-      - ALL
+    <<: *hardened
+    image: grafana/grafana:13.4.1
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=32m
     environment:
       GF_SECURITY_DISABLE_GRAVATAR: "true"
       GF_USERS_ALLOW_SIGN_UP: "false"
-      GF_SERVER_ROOT_URL: "https://localhost/grafana/"
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_PASSWORD:?run scripts/prepare_compose.sh}
+      GF_SERVER_ROOT_URL: http://127.0.0.1:13000/
+      GF_LOG_MODE: console
     volumes:
       - ../monitor/grafana/datasources:/etc/grafana/provisioning/datasources:ro
-      - ../monitor/grafana/dashboards:/etc/grafana/provisioning/dashboards:ro
-    networks:
-      - siem_net
+      - ../monitor/grafana/dashboard-provider.yml:/etc/grafana/provisioning/dashboards/aegis.yml:ro
+      - ../monitor/grafana/dashboards:/var/lib/aegis/dashboards:ro
+      - grafana_data:/var/lib/grafana
+    ports: ["127.0.0.1:13000:3000"]
+    networks: [edge_net, siem_net]
 
   loki:
-    image: grafana/loki:3.3.2
-    read_only: true
-    security_opt:
-      - no-new-privileges:true
-    cap_drop:
-      - ALL
+    <<: *hardened
+    image: grafana/loki:3.7.11
+    command: [-config.file=/etc/loki/local-config.yaml]
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,uid=10001,gid=10001,mode=0750,size=192m
     volumes:
       - ../monitor/loki/loki-config.yml:/etc/loki/local-config.yaml:ro
-    networks:
-      - siem_net
+    ports: ["127.0.0.1:13100:3100"]
+    networks: [edge_net, siem_net]
+
+  promtail:
+    <<: *hardened
+    image: grafana/promtail:3.6.11
+    user: "10001:10001"
+    command: [-config.file=/etc/promtail/config.yml]
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,uid=10001,gid=10001,mode=0750,size=32m
+    volumes:
+      - ../monitor/loki/promtail-config.yml:/etc/promtail/config.yml:ro
+      - ../runtime/compose/logs:/var/lib/aegis/logs:ro
+    ports: ["127.0.0.1:19080:9080"]
+    networks: [edge_net, siem_net]
 
 networks:
   edge_net:
     driver: bridge
   core_net:
-    driver: bridge
     internal: true
   data_net:
-    driver: bridge
     internal: true
   siem_net:
-    driver: bridge
     internal: true
 
 volumes:
   redis_data:
+  kafka_data:
   prom_data:
+  grafana_data:

@@ -1,0 +1,9 @@
+Pod Security Standards server-side dry run
+Error from server (Forbidden): error when creating "runtime/admission/pss-valid-schema.json": pods "pss-dry-run" is forbidden: violates PodSecurity "restricted:v1.30": privileged (container "canary" must not set securityContext.privileged=true), allowPrivilegeEscalation != false (container "canary" must set securityContext.allowPrivilegeEscalation=false), runAsUser=0 (container "canary" must not set runAsUser=0)
+
+Kyverno server-side dry run
+Warning: would violate PodSecurity "restricted:v1.30": runAsNonRoot != true (pod must not set securityContext.runAsNonRoot=false)
+Error from server: error when creating "runtime/admission/kyverno.json": admission webhook "vpol.validate.kyverno.svc-fail" denied the request: Policy aegis-require-run-as-nonroot failed: Deployments must enforce runAsNonRoot: true (CIS K8s 5.2.6).
+
+OPA Gatekeeper server-side dry run
+Error from server (Forbidden): error when creating "runtime/admission/gatekeeper-quota.json": admission webhook "validation.gatekeeper.sh" denied the request: [aegis-restricted-pod-policy] Container canary must set readOnlyRootFilesystem=true

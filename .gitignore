@@ -18,3 +18,12 @@ reports/*.pptx
 *.pdf
 *.pptx
 .~lock.*
+*.key
+*.crt
+*.pem
+*.p12
+*.pfx
+*.jks
+*.tfplan
+.env
+.env.*

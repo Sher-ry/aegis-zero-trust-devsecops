@@ -38,3 +38,9 @@ The remaining 17 Low-severity informational findings consist of:
 - `B110`: Defensive fallback `try/except` blocks designed to degrade gracefully when optional external daemons are stopped in standalone mode.
 
 Raw tool outputs: `reports/raw/bandit.txt`, `reports/raw/bandit.json`, `reports/raw/trivy_fs.txt`, `reports/raw/native_build.txt`.
+
+## 4. Live Image Scanning
+
+Hadolint completed with no diagnostics for the final API and worker Dockerfiles. Trivy assessed the resulting Debian 13.8 images for High and Critical advisories on December 25, 2026. Each image had 53 High findings and zero Critical findings. The database listed no fixed package versions for these findings. The file system scan above covers the earlier repository snapshot.
+
+Evidence [Hadolint](raw/hadolint_images.txt), [API image](raw/trivy_api_image.json), [worker image](raw/trivy_worker_image.json).

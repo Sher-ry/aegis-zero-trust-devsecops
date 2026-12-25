@@ -46,13 +46,14 @@ resource "vault_pki_secret_backend_role" "aegis_mtls" {
   require_cn       = true
 }
 
-resource "vault_generic_secret" "runtime_credentials" {
-  path = "${vault_mount.kv_v2.path}/aegis/runtime"
+resource "vault_kv_secret_v2" "runtime_credentials" {
+  mount = vault_mount.kv_v2.path
+  name  = "aegis/runtime"
   data_json = jsonencode({
     redis_acl_user  = "aegis_svc"
-    redis_acl_pass  = random_password.redis_acl_password.result
+    redis_acl_pass  = coalesce(var.redis_acl_password, random_password.redis_acl_password.result)
     kafka_sasl_user = "aegis_producer"
-    kafka_sasl_pass = random_password.kafka_scram_password.result
+    kafka_sasl_pass = coalesce(var.kafka_scram_password, random_password.kafka_scram_password.result)
     tls_min_version = "TLSv1.3"
   })
 }

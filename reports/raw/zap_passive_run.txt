@@ -1,0 +1,7 @@
+Job requestor requesting URL https://aegis-api:8443/health
+Job requestor requesting URL https://aegis-api:8443/.well-known/openid-configuration
+Job requestor requesting URL https://aegis-api:8443/.well-known/jwks.json
+Job requestor requesting URL https://aegis-api:8443/openapi.json
+Job requestor requesting URL https://aegis-api:8443/api/v1/ledger/records
+Job passiveScan-wait finished, time taken: 00:00:04
+Automation plan succeeded!

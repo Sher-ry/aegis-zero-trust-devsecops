@@ -16,7 +16,7 @@
 
 Aegis is an end-to-end, security-by-design cloud-native microservices platform demonstrating multi-layer defense across application code, native memory safety, container/orchestration hardening, infrastructure-as-code, CI/CD security gates, AI/ML anomaly detection, and SIEM/SOAR response.
 
-All tooling, Python 3.12 runtime, virtual environment, caches, TLS certificates, compiled binaries, and logs are strictly contained within this project directory via `scripts/env.sh`.
+The local Python environment, DevSecOps binaries, caches, certificates, and logs live in the project directory. Docker manages the Compose and kind runtimes on the lab host.
 
 ## Repository Structure
 
@@ -59,6 +59,52 @@ Launches local TLS 1.3 Redis, HashiCorp Vault (dev), Open Policy Agent server, a
 ./run_live_demo.sh
 ```
 
+### 4. Start the container lab
+
+Docker with access to the running daemon and `setfacl` are required for the local certificate mounts. The web console and demo IP header are disabled in the Compose gateway.
+
+```bash
+./scripts/prepare_compose.sh
+docker compose --env-file runtime/compose/lab.env -f docker/docker-compose.hardened.yml up -d --build
+curl --cacert runtime/certs/ca.crt https://localhost:8443/health
+```
+
+The [container and IaC report](reports/04_Container_K8s_IaC_Compliance_Report.md) includes the kind admission, Terraform apply, and image scan evidence. The [live defense report](reports/06_Red_vs_Blue_Team_Simulation_Report.md) records the six Compose smoke checks, Kafka worker scoring and Falco alert. The [passive ZAP report](reports/raw/zap_passive.json) covers five API reads.
+
+The kind lab uses the existing Compose Kafka broker for its worker. To reproduce the setup, create the `aegis` cluster with the pinned node image, install the pinned admission controllers, and apply the policy manifests before running `scripts/deploy_kind_lab.sh`. The script loads the local images, provisions lab-only TLS and Kafka inputs, and waits for the workloads to be Ready.
+
+```bash
+kind create cluster --name aegis --image kindest/node:v1.37.0 --kubeconfig runtime/aegis.kubeconfig
+export KUBECONFIG="$PWD/runtime/aegis.kubeconfig"
+helm repo add kyverno https://kyverno.github.io/kyverno/
+helm repo add gatekeeper https://open-policy-agent.github.io/gatekeeper/charts
+helm upgrade --install kyverno kyverno/kyverno --version 3.10.0 -n kyverno --create-namespace --wait
+helm upgrade --install gatekeeper gatekeeper/gatekeeper --version 3.24.0 -n gatekeeper-system --create-namespace --wait
+kubectl apply -f k8s/policies/kyverno-policies.yaml -f k8s/policies/opa-gatekeeper-template.yaml
+kubectl wait --for=condition=Established crd/k8saegisrestrictedpod.constraints.gatekeeper.sh
+kubectl apply -f k8s/policies/opa-gatekeeper-constraints.yaml
+```
+
+For a fresh Terraform run, start with Vault alone using the commands below. The full Compose start follows the apply. Import the pre-existing `secret` KV mount, then apply with the ignored lab state file. The Terraform provider reads `VAULT_TOKEN` from the environment.
+
+```bash
+source scripts/env.sh
+./scripts/prepare_compose.sh
+docker compose --env-file runtime/compose/lab.env -f docker/docker-compose.hardened.yml up -d --wait vault
+source runtime/compose/lab.env
+export VAULT_TOKEN="$VAULT_DEV_ROOT_TOKEN_ID"
+export TF_VAR_vault_address=http://127.0.0.1:18200
+export TF_VAR_kubeconfig_path="$KUBECONFIG"
+export TF_VAR_redis_acl_password="$REDIS_PASSWORD"
+export TF_VAR_kafka_scram_password="$KAFKA_PRODUCER_PASSWORD"
+terraform -chdir=iac init
+terraform -chdir=iac import -state=../runtime/aegis.tfstate vault_mount.kv_v2 secret
+terraform -chdir=iac apply -state=../runtime/aegis.tfstate
+unset VAULT_TOKEN TF_VAR_redis_acl_password TF_VAR_kafka_scram_password
+docker compose --env-file runtime/compose/lab.env -f docker/docker-compose.hardened.yml up -d --build
+./scripts/deploy_kind_lab.sh
+```
+
 ## Deliverables Index
 
 ### Documentation (`/docs`)
@@ -80,5 +126,4 @@ Launches local TLS 1.3 Redis, HashiCorp Vault (dev), Open Policy Agent server, a
 
 ## Notes on Enterprise Components
 
-- **Docker / Kubernetes Cluster:** Docker daemon requires host `sudo` privileges to install/start. All Dockerfiles, hardened Compose topology, Kubernetes manifests, Helm chart, Kyverno policies, and OPA Gatekeeper constraints are verified locally using `hadolint`, `trivy config`, `kyverno`, `opa`, and `helm`.
 - **IBM QRadar SIEM:** Because IBM QRadar is a commercial appliance requiring dedicated RAM/licensing, the platform emits authentic IBM QRadar **LEEF 2.0** syslog streams (`runtime/logs/qradar_leef.log`), ships production custom DSM XML (`monitor/qradar/aegis_custom_dsm.xml`), AQL threat-hunting queries (`monitor/qradar/qradar_aql_queries.sql`), and SOAR playbooks (`monitor/qradar/soar_response_playbooks.yaml`), backed by a live local correlation & containment engine.

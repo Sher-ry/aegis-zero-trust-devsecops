@@ -1,0 +1,43 @@
+kind v0.33.0 go1.27.0-X:nodwarf5 linux/amd64
+NAME                  STATUS   ROLES           AGE   VERSION
+aegis-control-plane   Ready    control-plane   13m   v1.37.0
+NAME      	NAMESPACE        	REVISION	UPDATED                                	STATUS  	CHART            	APP VERSION
+gatekeeper	gatekeeper-system	1       	2026-12-25 20:02:31.633235841 +0500 PKT	deployed	gatekeeper-3.24.0	v3.24.0
+kyverno   	kyverno          	1       	2026-12-25 20:02:32.368492264 +0500 PKT	deployed	kyverno-3.10.0   	v1.20.0
+deployment "aegis-api" successfully rolled out
+deployment "aegis-worker" successfully rolled out
+NAME                           READY   UP-TO-DATE   AVAILABLE   AGE
+deployment.apps/aegis-api      2/2     2            2           4m35s
+deployment.apps/aegis-worker   1/1     1            1           4m34s
+
+NAME                                READY   STATUS    RESTARTS   AGE
+pod/aegis-api-67487c4d76-6wg56      1/1     Running   0          98s
+pod/aegis-api-67487c4d76-vtwfv      1/1     Running   0          77s
+pod/aegis-worker-56f9f9f848-wmxv2   1/1     Running   0          4m34s
+
+NAME                TYPE        CLUSTER-IP    EXTERNAL-IP   PORT(S)    AGE
+service/aegis-api   ClusterIP   10.96.97.40   <none>        8443/TCP   4m35s
+
+NAME                                                       POD-SELECTOR       AGE
+networkpolicy.networking.k8s.io/aegis-api-allow-egress     app=aegis-api      6m29s
+networkpolicy.networking.k8s.io/aegis-kind-worker-broker   app=aegis-worker   4m34s
+networkpolicy.networking.k8s.io/default-deny-all           <none>             6m29s
+networkpolicy.networking.k8s.io/tf-default-deny-all        <none>             8m41s
+
+NAME                                 REQUEST                                                        LIMIT                                            AGE
+resourcequota/aegis-resource-quota   pods: 3/20, requests.cpu: 550m/4, requests.memory: 768Mi/4Gi   limits.cpu: 2750m/8, limits.memory: 1536Mi/8Gi   8m41s
+NAME         STATUS   AGE     ENFORCE
+aegis-prod   Active   8m41s   restricted
+NAME                          AGE
+serviceaccount/aegis-api-sa   6m29s
+serviceaccount/default        8m41s
+
+NAME                                              CREATED AT
+role.rbac.authorization.k8s.io/aegis-api-reader   2026-12-25T15:08:22Z
+
+NAME                                                             ROLE                    AGE
+rolebinding.rbac.authorization.k8s.io/aegis-api-reader-binding   Role/aegis-api-reader   6m29s
+[worker] AI/ML model loaded and SHA-256 integrity verified
+[worker] subscribed over SASL_SSL as aegis_worker to ['aegis.auth.events', 'aegis.binary.telemetry', 'aegis.ledger.events', 'aegis.siem.alerts']
+LEEF:2.0|COMSATS-Aegis|ZeroTrustWorker|1.0|AI_STREAM_SCORED|devTime=Dec 25 2026 15:10:26	sev=3	src=172.19.0.1	msg=topic=aegis.siem.alerts offset=0 event=OPA_POLICY_DENY	aiScore=0.1831	aiSeverity=low
+LEEF:2.0|COMSATS-Aegis|ZeroTrustWorker|1.0|AI_STREAM_SCORED|devTime=Dec 25 2026 15:10:26	sev=3	src=172.19.0.1	msg=topic=aegis.auth.events offset=0 event=auth_success	aiScore=0.1831	aiSeverity=low

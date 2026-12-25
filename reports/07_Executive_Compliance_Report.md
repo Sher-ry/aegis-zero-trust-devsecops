@@ -11,20 +11,18 @@
 
 ## 1. Executive Summary
 
-The Aegis platform satisfies all 13 advanced functional and security domains specified in the CYC386 Fall 2026 Final Lab Project Guidelines. All core controls were implemented in runnable code, hardened declaratively across Docker, Kubernetes, Terraform, and Vault, audited locally using 14 installed security and DevSecOps tools, and validated through both automated unit/pentest suites (`11/11` passed) and a live multi-daemon Red Team vs. Blue Team simulation (`11/11` scenarios passed).
+Aegis maps the CYC386 requirements to application controls, signed event processing, workload hardening, and observability. On December 25, 2026, the lab verified the Compose data plane, kind admission, Terraform provisioning, Falco runtime monitoring, and a passive ZAP baseline.
 
 ## 2. Verification Scoreboard
 
-| Domain | Key Evidence | Measured Result |
+| Domain | Measured result | Evidence |
 |---|---|---|
-| SAST & Code Security | Bandit 1.9.4 + Trivy FS 0.77.0 | 0 High/Critical (10 CVEs remediated) |
-| Web & API Pentesting | `pytest` + Red/Blue Live Simulation | `11/11` passed; `11/11` scenarios blocked/verified |
-| Web Binary Hardening | `checksec 3.2.0`, `readelf`, GCC 11+ | Full RELRO, Canary, CET, NX, PIE, FORTIFY enabled |
-| Policy-as-Code | OPA 1.23.3 + Kyverno 1.20.0 CEL | `9/9` Rego tests passed; `10/10` Kyverno rules passed |
-| Containers & IaC | Hadolint 2.17.0, Trivy Config, Helm 4.3.3, Terraform 1.17.3 | 0 High/Critical; Helm lint 0 failures; TF valid |
-| Observability & SIEM | promtool 3.17.0, Falco rules, QRadar LEEF 2.0 | 5 alert rules valid; 15 LEEF events & 4 SOAR actions |
-| AI/ML Threat Detection | `IsolationForest` + `RandomForestClassifier` | ROC-AUC `1.0000`, F1 `1.0000`, live score `0.8531` |
-| Secrets & Transport | HashiCorp Vault 2.2.3 + Redis 8.12.2 TLS 1.3 | Live Transit rotation `v1 -> v2`; TLS 1.3 ACL live |
+| Access controls | Six Compose checks passed. OPA denied an auditor read of restricted data. | [Smoke results](raw/compose_smoke.json) |
+| Container supply chain | Hadolint passed both Dockerfiles. Each image had 53 High, zero Critical findings and zero fixes listed. | [Container and IaC report](04_Container_K8s_IaC_Compliance_Report.md) |
+| Kubernetes | Kubernetes v1.37.0 on kind, with PSS, Kyverno and Gatekeeper admission evidence. | [Workloads](raw/kind_live.txt), [denials](raw/kind_admission.txt) |
+| Infrastructure-as-code | Terraform added 14 resources, changed one and destroyed zero. | [Apply evidence](raw/terraform_live_apply.txt) |
+| Observability | Prometheus scraped the API, Loki received LEEF records and Falco generated a Critical shell canary alert. | [Compose services](raw/compose_live.txt), [Falco alert](raw/falco_live.txt) |
+| DAST | ZAP passively checked five routes and reported one informational cache-control alert type. | [ZAP JSON report](raw/zap_passive.json) |
 
 ## 3. Framework Compliance Matrix
 
@@ -41,5 +39,4 @@ The Aegis platform satisfies all 13 advanced functional and security domains spe
 
 ## 4. Known Scope Boundaries
 
-- **Docker Host Daemon:** Not active inside this unprivileged Linux environment; all Dockerfiles and Compose manifests are statically validated via `hadolint` and `trivy config` and ready for `docker/build_and_scan.sh` once Docker is installed.
 - **IBM QRadar Appliance:** Proprietary RAM/license requirements prevent running full QRadar locally. Real **LEEF 2.0** event emission, custom DSM XML parsing, AQL queries, and live local correlation + SOAR containment are implemented and verified.

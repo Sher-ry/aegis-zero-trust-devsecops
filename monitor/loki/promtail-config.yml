@@ -15,4 +15,4 @@ scrape_configs:
           - localhost
         labels:
           job: aegis-siem-leef
-          __path__: /var/lib/aegis/logs/qradar_leef.log
+          __path__: /var/lib/aegis/logs/*_leef.log

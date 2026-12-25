@@ -1,29 +1,44 @@
-# Minimal hardened worker image for AI/ML anomaly detection and SIEM event relay
-FROM python:3.12.8-slim-bookworm
+# syntax=docker/dockerfile:1
+# Aegis event-driven AI/ML security worker (Kafka SASL_SSL consumer -> AI scoring -> LEEF 2.0)
 
+FROM python:3.12.16-slim-trixie AS py-deps
+SHELL ["/bin/bash", "-o", "pipefail", "-c"]
+ENV PIP_NO_CACHE_DIR=1 PIP_DISABLE_PIP_VERSION_CHECK=1
+COPY docker/requirements.txt /tmp/requirements.txt
+RUN python -m venv /opt/venv \
+    && /opt/venv/bin/pip install --no-cache-dir -r /tmp/requirements.txt \
+    && /opt/venv/bin/pip uninstall -y pip
+
+FROM py-deps AS model-builder
+WORKDIR /app
+COPY src/ /app/src/
+RUN PYTHONPATH=/app /opt/venv/bin/python -m src.ai_ml.anomaly_detector > /tmp/train.json \
+    && test -s /app/src/ai_ml/models/aegis_detector.pkl \
+    && test -s /app/src/ai_ml/models/aegis_detector.sha256
+
+FROM python:3.12.16-slim-trixie
 SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
-    PIP_NO_CACHE_DIR=1 \
-    PIP_DISABLE_PIP_VERSION_CHECK=1
+    PYTHONPATH=/app \
+    PATH=/opt/venv/bin:$PATH
 
-RUN groupadd --gid 10001 aegis \
+RUN python -m pip uninstall -y pip setuptools wheel || true \
+    && groupadd --gid 10001 aegis \
     && useradd --uid 10001 --gid 10001 --shell /usr/sbin/nologin --no-create-home aegis \
-    && mkdir -p /app /var/lib/aegis \
-    && chown -R 10001:10001 /var/lib/aegis
+    && mkdir -p /app/runtime/certs
 
 WORKDIR /app
-COPY docker/requirements.txt ./requirements.txt
-RUN pip install --no-cache-dir -r requirements.txt
-
-COPY --chown=10001:10001 src/ai_ml/ /app/src/ai_ml/
-COPY --chown=10001:10001 src/services/ /app/src/services/
-COPY --chown=10001:10001 src/security/ /app/src/security/
+COPY --from=py-deps /opt/venv /opt/venv
+COPY --chown=0:0 src/ai_ml/ /app/src/ai_ml/
+COPY --chown=0:0 src/services/ /app/src/services/
+COPY --chown=0:0 src/security/ /app/src/security/
+COPY --from=model-builder --chown=0:0 /app/src/ai_ml/models/ /app/src/ai_ml/models/
 RUN chmod -R a-w /app/src
 
 USER 10001:10001
 
-HEALTHCHECK --interval=60s --timeout=5s --retries=3 \
-  CMD ["python", "-c", "import os; assert os.path.isdir('/app/src/ai_ml')"]
+HEALTHCHECK --interval=15s --timeout=5s --start-period=20s --retries=3 \
+  CMD ["python", "-c", "import pathlib, sys, time; p = pathlib.Path('/tmp/worker-ready'); sys.exit(0 if p.is_file() and time.time() - p.stat().st_mtime < 30 else 1)"]
 
-CMD ["python", "-m", "src.ai_ml.anomaly_detector"]
+CMD ["python", "-m", "src.services.worker"]

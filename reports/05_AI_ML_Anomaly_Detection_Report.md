@@ -63,3 +63,9 @@ During the live Red/Blue simulation (`T10_AI_ANOMALY_DETECTION`), a high-entropy
 - `risk_score = 0.8531` (`rf_attack_probability = 1.0`, `isolation_forest_anomaly = 0.5804`, `severity = critical`), triggering `AI_HIGH_RISK_ANOMALY` in QRadar LEEF 2.0 logs and automated SOAR quarantine + token revocation for `198.51.100.88`.
 
 **Methodological Limitation:** While the ensemble achieved perfect separation on the controlled 6,300-sample synthetic dataset (even under 15% centroid-shift perturbation), real-world production telemetry exhibits overlapping client behaviors, seasonal bursts, and concept drift that typically yield lower precision/recall and require continuous retraining against labeled SOC incidents.
+
+## 5. Live Kafka Worker
+
+The container worker verified the model SHA-256 digest, authenticated to Kafka with SCRAM-SHA-512 over TLS, and consumed signed events from the defensive smoke test. It emitted `AI_STREAM_SCORED` LEEF 2.0 records for the authentication and policy events. The live event confirms the scoring path. The accuracy figures above describe the synthetic evaluation dataset.
+
+Evidence [Live Kafka worker output](raw/kafka_worker_live.txt).

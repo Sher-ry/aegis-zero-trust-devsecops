@@ -7,6 +7,7 @@ pairwise 2D bounding-box overlaps, and renders accurate word-wrapped Pillow prev
 from __future__ import annotations
 
 import io
+from argparse import ArgumentParser
 from pathlib import Path
 from typing import List, Tuple
 
@@ -92,8 +93,8 @@ def _boxes_overlap(a: Tuple[float, float, float, float], b: Tuple[float, float, 
     return x_overlap > tol and y_overlap > tol
 
 
-def verify_and_render() -> None:
-    prs = Presentation(str(PPTX_PATH))
+def verify_and_render(input_path: Path = PPTX_PATH) -> None:
+    prs = Presentation(str(input_path))
     sw = prs.slide_width / EMU_PER_IN
     sh = prs.slide_height / EMU_PER_IN
     assert len(prs.slides) == 15, f"Expected 15 slides, got {len(prs.slides)}"
@@ -291,4 +292,6 @@ def verify_and_render() -> None:
 
 
 if __name__ == "__main__":
-    verify_and_render()
+    parser = ArgumentParser(description=__doc__)
+    parser.add_argument("--input", type=Path, default=PPTX_PATH)
+    verify_and_render(parser.parse_args().input)

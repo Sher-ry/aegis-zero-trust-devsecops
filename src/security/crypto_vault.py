@@ -79,17 +79,20 @@ class VaultClient:
                     headers=self._headers(),
                     json={"type": "aes256-gcm96"},
                 )
-                client.post(
-                    f"{self.addr}/v1/secret/data/aegis/runtime",
-                    headers=self._headers(),
-                    json={
-                        "data": {
-                            "redis_acl_user": "aegis_svc",
-                            "kafka_sasl_user": "aegis_producer",
-                            "rotation_epoch": str(int(time.time())),
-                        }
-                    },
-                )
+                secret_url = f"{self.addr}/v1/secret/data/aegis/runtime"
+                if client.get(secret_url, headers=self._headers()).status_code == 404:
+                    client.post(
+                        secret_url,
+                        headers=self._headers(),
+                        json={
+                            "options": {"cas": 0},
+                            "data": {
+                                "redis_acl_user": "aegis_svc",
+                                "kafka_sasl_user": "aegis_producer",
+                                "rotation_epoch": str(int(time.time())),
+                            },
+                        },
+                    )
             self.mode = "hashicorp-vault-live"
             return True
         except Exception:

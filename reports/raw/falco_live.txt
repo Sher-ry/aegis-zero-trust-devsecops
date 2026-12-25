@@ -1,0 +1,3 @@
+2026-12-25T15:07:46+0000:    /etc/falco/rules.d/aegis_falco_rules.yaml | schema validation: ok
+2026-12-25T15:07:46+0000: Opening 'syscall' source with modern BPF probe.
+{"time":"2026-12-25T15:09:11.426149870Z","rule":"Shell Spawned in Aegis Container","priority":"Critical","source":"syscall","container":"aegis-platform-api-1","image":"aegis-api","command":"sh -c :"}

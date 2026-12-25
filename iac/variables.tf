@@ -32,3 +32,17 @@ variable "key_rotation_period_seconds" {
   type        = number
   default     = 2592000
 }
+
+variable "redis_acl_password" {
+  description = "Existing Redis ACL password when adopting a local data plane"
+  type        = string
+  default     = null
+  sensitive   = true
+}
+
+variable "kafka_scram_password" {
+  description = "Existing Kafka producer password when adopting a local data plane"
+  type        = string
+  default     = null
+  sensitive   = true
+}

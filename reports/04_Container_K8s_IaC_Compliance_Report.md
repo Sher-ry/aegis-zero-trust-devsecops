@@ -6,7 +6,7 @@
 
 ---
 
-## 1. Automated Tool Verification Matrix
+## 1. Standalone Static Verification Baseline
 
 | Tool & Version | Target | Result | High / Critical Findings | Status |
 |---|---|---|---|---|
@@ -45,3 +45,12 @@ Across 98–99 CIS Kubernetes policy checks per Deployment manifest, Trivy repor
 - `iac/kubernetes.tf` provisions the restricted `aegis-prod` namespace, `ResourceQuota`, and `tf-default-deny-all` `NetworkPolicy`.
 
 Raw outputs: `reports/raw/hadolint.txt`, `reports/raw/trivy_config.txt`, `reports/raw/opa_test.txt`, `reports/raw/kyverno_apply.txt`, `reports/raw/helm_terraform.txt`, `reports/raw/promtool.txt`.
+
+## 5. Live Container and Infrastructure Verification
+
+| Control | Observed result | Evidence |
+|---|---|---|
+| Host Docker and Compose | Docker 29.9.2 and Compose 5.6.1 ran the pinned lab services. The API used TLS 1.3 and the worker consumed signed events over Kafka SASL_SSL and SCRAM-SHA-512. | [Service and TLS checks](raw/compose_live.txt), [Kafka worker](raw/kafka_worker_live.txt) |
+| Image lint and scan | Both Dockerfiles passed Hadolint. Each Debian 13.8 image reported 53 High and zero Critical vulnerability findings. Trivy listed zero fixed versions. | [API](raw/trivy_api_image.json), [worker](raw/trivy_worker_image.json) |
+| Kubernetes and admission | kind ran Kubernetes v1.37.0. The workloads and admission decisions are captured alongside the restricted namespace, NetworkPolicy and RBAC resources. The kind lab uses the node runtime. The Helm chart passed local lint and rendering. | [kind runtime](raw/kind_live.txt), [admission denials](raw/kind_admission.txt) |
+| Terraform | The apply against live Vault and kind added 14 resources, updated the imported Vault KV mount and destroyed zero resources. State stays in `runtime/aegis.tfstate`. | [Apply summary, resource addresses, and outputs](raw/terraform_live_apply.txt) |

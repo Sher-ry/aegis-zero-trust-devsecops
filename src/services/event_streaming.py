@@ -36,14 +36,55 @@ TOPIC_SCHEMAS: Dict[str, Dict[str, Any]] = {
 }
 
 
+def event_signing_key() -> Optional[bytes]:
+    value = os.environ.get("AEGIS_EVENT_SIGNING_KEY")
+    if value is None:
+        return None
+    key = bytes.fromhex(value)
+    if len(key) != 32:
+        raise ValueError("AEGIS_EVENT_SIGNING_KEY must contain 32 bytes in hex")
+    return key
+
+
+def verify_event_envelope(record: Dict[str, Any], key: bytes) -> bool:
+    signature = record.get("hmac_sha256")
+    if not isinstance(signature, str) or not signature.isascii():
+        return False
+    unsigned = {name: value for name, value in record.items() if name != "hmac_sha256"}
+    canonical = json.dumps(unsigned, sort_keys=True, separators=(",", ":"))
+    expected = hmac.new(key, canonical.encode("utf-8"), hashlib.sha256).hexdigest()
+    return hmac.compare_digest(signature, expected)
+
+
 @dataclass
 class KafkaTLSConfig:
     bootstrap_servers: str = "kafka:9093"
     security_protocol: str = "SASL_SSL"
     sasl_mechanism: str = "SCRAM-SHA-512"
-    ssl_cafile: str = "/etc/aegis/certs/ca.crt"
-    ssl_certfile: str = "/etc/aegis/certs/kafka.crt"
-    ssl_keyfile: str = "/etc/aegis/certs/kafka.key"
+    sasl_username: str = "aegis_producer"
+    sasl_password: str = ""
+    ssl_cafile: str = "/app/runtime/certs/ca.crt"
+
+    @classmethod
+    def from_env(cls, default_user: str = "aegis_producer") -> "KafkaTLSConfig":
+        return cls(
+            bootstrap_servers=os.environ.get("AEGIS_KAFKA_BOOTSTRAP", "kafka:9093"),
+            sasl_username=os.environ.get("AEGIS_KAFKA_USER", default_user),
+            sasl_password=os.environ.get("AEGIS_KAFKA_PASSWORD", ""),
+            ssl_cafile=os.environ.get("AEGIS_KAFKA_CAFILE", "/app/runtime/certs/ca.crt"),
+        )
+
+    def client_kwargs(self) -> Dict[str, Any]:
+        """Common kafka-python-ng SASL_SSL (SCRAM-SHA-512 over TLS) client settings."""
+        return {
+            "bootstrap_servers": self.bootstrap_servers,
+            "security_protocol": self.security_protocol,
+            "sasl_mechanism": self.sasl_mechanism,
+            "sasl_plain_username": self.sasl_username,
+            "sasl_plain_password": self.sasl_password,
+            "ssl_cafile": self.ssl_cafile,
+            "ssl_check_hostname": True,
+        }
 
 
 class EventStreamingBus:
@@ -63,13 +104,11 @@ class EventStreamingBus:
         self.log_path = log_path or (root / "runtime" / "data" / "kafka_topics.jsonl")
         self.log_path.parent.mkdir(parents=True, exist_ok=True)
         self.principal = principal
-        self._signing_key = signing_key or secrets.token_bytes(32)
+        self._signing_key = signing_key or event_signing_key() or secrets.token_bytes(32)
         self._subscribers: Dict[str, List[Callable[[Dict[str, Any]], None]]] = {}
         self._published_count = 0
         self.mode = "embedded-signed-broker"
-        self.kafka_config = KafkaTLSConfig(
-            bootstrap_servers=os.environ.get("AEGIS_KAFKA_BOOTSTRAP", "kafka:9093")
-        )
+        self.kafka_config = KafkaTLSConfig.from_env()
         self._kafka_producer = None
         if os.environ.get("AEGIS_KAFKA_LIVE", "0") == "1":
             self._init_live_kafka()
@@ -78,13 +117,16 @@ class EventStreamingBus:
         try:
             from kafka import KafkaProducer  # type: ignore
 
-            self._kafka_producer = KafkaProducer(
-                bootstrap_servers=self.kafka_config.bootstrap_servers,
-                security_protocol=self.kafka_config.security_protocol,
-                sasl_mechanism=self.kafka_config.sasl_mechanism,
+            producer = KafkaProducer(
+                **self.kafka_config.client_kwargs(),
                 value_serializer=lambda v: json.dumps(v).encode("utf-8"),
-                request_timeout_ms=2000,
+                acks="all",
+                request_timeout_ms=5000,
+                max_block_ms=5000,
             )
+            if not producer.partitions_for(next(iter(TOPIC_SCHEMAS))):
+                raise ConnectionError("Kafka topic metadata unavailable over SASL_SSL")
+            self._kafka_producer = producer
             self.mode = "apache-kafka-sasl-ssl-live"
         except Exception:
             self._kafka_producer = None
@@ -106,11 +148,7 @@ class EventStreamingBus:
         return hmac.new(self._signing_key, envelope_json.encode("utf-8"), hashlib.sha256).hexdigest()
 
     def verify_envelope(self, record: Dict[str, Any]) -> bool:
-        sig = record.get("hmac_sha256", "")
-        unsigned = {k: v for k, v in record.items() if k != "hmac_sha256"}
-        canonical = json.dumps(unsigned, sort_keys=True, separators=(",", ":"))
-        expected = self._sign(canonical)
-        return hmac.compare_digest(sig, expected)
+        return verify_event_envelope(record, self._signing_key)
 
     def subscribe(self, topic: str, handler: Callable[[Dict[str, Any]], None]) -> None:
         self._subscribers.setdefault(topic, []).append(handler)
@@ -136,7 +174,8 @@ class EventStreamingBus:
 
         if self._kafka_producer is not None:
             try:
-                self._kafka_producer.send(topic, record)
+                self._kafka_producer.send(topic, record).get(timeout=3)
+                self.mode = "apache-kafka-sasl-ssl-live"
             except Exception:
                 self.mode = "embedded-signed-broker"
 

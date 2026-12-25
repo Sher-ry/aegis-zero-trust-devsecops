@@ -47,7 +47,7 @@
 
 // Slide 1
 #align(center + horizon)[
-  #image("/docs/assets/comsats_logo.png", width: 28mm)
+  #image("/docs/assets/comsats_logo_mono.png", width: 28mm)
   #v(4mm)
   #text(size: 12pt, weight: "bold", fill: luma(40))[COMSATS University Islamabad --- Department of Computer Science]
   #v(2mm)
@@ -148,20 +148,22 @@
     [FORTIFY_SOURCE], [No (0/5)], [Yes (2/5)], [Bounded libc hardening],
   )
   #v(6pt)
-  - *Format String:* Vulnerable leaked `5652b62b.00000000.5652b629.004005f5`; hardened rejected `FORMAT_OR_INVALID_TAG` (HTTP `400`).
-  - *Stack Overflow (160x `'B'`):* Vulnerable corrupted `0x41414141 -> 0x42424242`; hardened rejected safely via bounded `memcpy`.
+  - *Format string.* Constant format specifiers and tag validation.
+  - *Stack overflow.* Length validation and bounded copying.
 ]
 
 // Slide 10
-#slide("9. Docker, Kubernetes, Policy-as-Code & Terraform IaC", subtitle: "Declarative hardening aligned with CIS Docker & Kubernetes Benchmarks")[
+#slide("9. Docker, Kubernetes, Policy-as-Code & Terraform IaC", subtitle: "Live workload and admission evidence")[
   #table(
     columns: (1.15fr, 3.25fr),
-    [*Layer*], [*Implemented Controls & Verification*],
-    [Docker Multi-Stage], [Builds C binary in `debian:12.8-slim`; ships read-only (`0555`) in `python:3.12.8-slim-bookworm` as `USER 10001:10001`. Compose: `read_only: true`, `cap_drop: [ALL]`, segmented networks. Hadolint: 0 warnings.],
-    [Kubernetes], [Namespace `aegis-prod` enforces PSS `restricted`, `automountServiceAccountToken: false`, default-deny `NetworkPolicy`, gVisor `RuntimeClass` (`runsc`), resource limits, and health probes.],
-    [Policy-as-Code], [Modern Kyverno v1.20 CEL `ValidatingPolicy` (`pass: 10, fail: 0`) + OPA Gatekeeper & Rego (`PASS: 9/9`). Helm chart (`helm lint`: 0 failed).],
-    [Terraform + Vault], [Provisions Vault `kv-v2`, `transit` AES-256-GCM auto-rotation, `pki_int` EC P-384, Kubernetes Auth, and K8s quotas (`terraform validate`: valid; Trivy Config: 0 High/Critical).],
+    [*Layer*], [*Measured result*],
+    [Docker], [Both Python 3.12.16 images run as UID 10001 with read-only filesystems. Hadolint passed. Trivy reported 53 High and 0 Critical findings per image, with zero fixes listed.],
+    [Kubernetes], [kind v1.37.0 ran two Ready API replicas and one Ready Kafka worker. The namespace declares restricted PSS, RBAC and NetworkPolicies.],
+    [Admission], [PSS, Kyverno v1.20 and Gatekeeper v3.24 each denied a server-side dry run. The Helm chart passed lint and rendering.],
+    [Terraform and Vault], [Live apply added 14 resources, changed one and destroyed zero.],
   )
+  #v(6pt)
+  The kind lab used the node runtime.
 ]
 
 // Slide 11
@@ -203,47 +205,31 @@
 ]
 
 // Slide 13
-#slide("12. Observability, Falco & IBM QRadar SIEM / SOAR", subtitle: "Real-time metrics, syscall monitoring, LEEF 2.0 emission, and automated containment")[
+#slide("12. Observability, Falco & IBM QRadar SIEM / SOAR", subtitle: "Live metrics, runtime detection and LEEF delivery")[
   #table(
     columns: (1.1fr, 3.2fr),
-    [*Component*], [*Capabilities & Artifacts*],
-    [Prometheus & Grafana], [Live `/metrics` exporter; `promtool` validates 5 alert rules (`HighAuthFailureRate`, `BinaryExploitProbeDetected`, `SSRFProbeDetected`, `AIAnomalySpike`, `SOARQuarantineTriggered`).],
-    [Falco Rules], [4 custom rules detect container shells, `telemetry_parser_hardened` child exec, unauthorized TLS key reads, and `169.254.169.254` connections.],
-    [Loki & Promtail], [Centralized log shipping of `runtime/logs/qradar_leef.log`.],
-    [IBM QRadar & SOAR], [Authentic LEEF 2.0 emitter + custom DSM XML + 4 AQL hunting queries + 4 automated SOAR playbooks (`PB-001..PB-004`).],
+    [*Component*], [*Measured result*],
+    [Prometheus and Grafana], [Prometheus scraped the gateway over TLS. Grafana reported a healthy database.],
+    [Falco], [Falco 0.45.2 opened the modern BPF syscall probe. An authorized no-op shell invocation triggered the Critical Aegis rule.],
+    [Kafka, Loki and Promtail], [Signed events flowed over Kafka SASL_SSL and SCRAM-SHA-512. Promtail forwarded gateway and worker LEEF 2.0 streams to Loki.],
+    [IBM QRadar and SOAR], [The local correlation engine emits LEEF 2.0. The repository includes DSM XML, AQL queries, and SOAR playbooks.],
   )
 ]
 
 // Slide 14
-#slide("13. Empirical Verification & Live Red / Blue Results", subtitle: "100% pass rate across automated CI gates and live multi-daemon attack simulation")[
-  #grid(
-    columns: (1fr, 1fr),
-    gutter: 16pt,
-    table(
-      columns: (1.4fr, 1.1fr),
-      [*Pipeline Gate*], [*Result*],
-      [Bandit SAST (`2,844 LOC`)], [0 High / 0 Medium],
-      [Trivy FS (vulns + secrets)], [0 Vulns / 0 Secrets],
-      [Hadolint & Trivy Config], [0 Warn / 0 High-Crit],
-      [OPA Rego Tests], [`PASS: 9/9`],
-      [Kyverno v1.20 CEL], [`pass: 10, fail: 0`],
-      [Helm & Terraform], [0 Failed / Valid],
-      [`promtool` & `pytest`], [5 Rules / `14/14` Pass],
-    ),
-    table(
-      columns: (1.5fr, 1.0fr),
-      [*Live Red / Blue*], [*Outcome*],
-      [`T1`: JWT `alg:none`], [`401` Rejected],
-      [`T2`: OPA BLP escalation], [`403` Denied],
-      [`T3–T4`: SQLi & XSS], [`400` Blocked],
-      [`T5`: CSRF key rotation], [`403` Denied],
-      [`T6`: SSRF metadata], [`400` + SOAR],
-      [`T7`: Cred stuffing (x6)], [`401x5 -> 403`],
-      [`T8–T10` & `B1`], [All Pass (`11/11`)],
-    ),
+#slide("13. Live Defensive Verification", subtitle: "Compose API access, runtime telemetry, and passive DAST")[
+  #table(
+    columns: (1.5fr, 2.8fr),
+    [*Measured check*], [*Observed result*],
+    [API transport and service modes], [TLS 1.3 with the lab CA. Vault, Redis, Kafka and OPA were live.],
+    [OIDC discovery and anonymous access], [Discovery and JWKS returned 200. Anonymous ledger access returned 401.],
+    [Auditor authentication and internal read], [Both returned HTTP 200. The session used live TLS Redis.],
+    [Restricted ledger access], [Live OPA enforcement returned HTTP 403.],
+    [Kafka worker and Loki], [Signed authentication and SIEM events were scored and exported as LEEF 2.0.],
+    [ZAP 2.17.1 passive baseline], [Five routes. One informational cache-control alert type across four responses.],
   )
   #v(6pt)
-  - *Live Browser QA:* Verified 0 console errors, live daemon status cards, side-by-side binary comparison, idempotent back-to-back `11/11` suite runs, and live Vault key rotation.
+  Six Compose smoke checks passed. Runtime evidence is indexed in `reports/raw/`.
 ]
 
 // Slide 15
@@ -255,7 +241,7 @@
     [OWASP ASVS v5.0 & API Top 10], [Auth, sessions, access control, SQLi/XSS/CSRF/SSRF defense, crypto, memory safety.],
     [SABSA & ISO 27001 / 27034], [Six-layer traceability + Annex A controls + automated SDLC verification.],
     [CSA CCM v4 & CIS Benchmarks], [UID `10001`, RO rootfs, PSS `restricted`, default-deny NetworkPolicies, gVisor.],
-    [MITRE ATT&CK], [13 threats mapped, tested, alerted in LEEF 2.0, and auto-contained by SOAR.],
+    [MITRE ATT&CK], [Threat scenarios map to detection and containment controls.],
   )
   #v(10pt)
   #align(center)[

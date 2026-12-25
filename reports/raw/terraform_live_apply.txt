@@ -1,0 +1,23 @@
+Apply complete! Resources: 14 added, 1 changed, 0 destroyed.
+
+Non-sensitive outputs
+namespace_name = "aegis-prod"
+vault_policy_name = "aegis-api-least-privilege"
+vault_transit_key_name = "aegis-dek"
+
+Applied resource addresses
+vault_mount.kv_v2
+vault_policy.aegis_api_policy
+kubernetes_namespace_v1.aegis
+kubernetes_config_map_v1.data_plane_security
+random_password.kafka_scram_password
+kubernetes_network_policy_v1.default_deny
+random_password.redis_acl_password
+vault_kv_secret_v2.runtime_credentials
+vault_mount.pki
+vault_mount.transit
+vault_auth_backend.kubernetes
+vault_pki_secret_backend_role.aegis_mtls
+vault_kubernetes_auth_backend_role.aegis_api
+vault_transit_secret_backend_key.aegis_dek
+kubernetes_resource_quota_v1.aegis_quota
