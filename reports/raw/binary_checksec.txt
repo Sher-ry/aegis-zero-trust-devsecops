@@ -1,0 +1,16 @@
+=== checksec: telemetry_parser_hardened ===
+RELRO       Stack Canary  CFI          NX          PIE          RPATH     RUNPATH     Symbols     SafeStack           Stack Clash  W^X Seg  Selfrando     Sanitizers  FORTIFY Lvl  GLIBCXX Assert  FORTIFY  Fortified  Fortifiable  Name
+Full RELRO  Canary Found  SHSTK & IBT  NX enabled  PIE Enabled  No RPATH  No RUNPATH  50 symbols  No SafeStack Found  No Probes    Enabled  No Selfrando  None        Unknown      Unknown         Yes      2          5            /home/sherry/SSDD_labFinal/src/native/bin/telemetry_parser_hardened
+
+=== checksec: telemetry_parser_vuln ===
+RELRO     Stack Canary     CFI                NX           PIE           RPATH     RUNPATH     Symbols     SafeStack           Stack Clash  W^X Seg  Selfrando     Sanitizers  FORTIFY Lvl  GLIBCXX Assert  FORTIFY  Fortified  Fortifiable  Name
+No RELRO  No Canary Found  NO SHSTK & NO IBT  NX disabled  PIE Disabled  No RPATH  No RUNPATH  51 symbols  No SafeStack Found  No Probes    Enabled  No Selfrando  None        Unknown      Unknown         No       0          5            /home/sherry/SSDD_labFinal/src/native/bin/telemetry_parser_vuln
+
+=== readelf GNU_RELRO / GNU_STACK (hardened) ===
+  GNU_STACK      0x0000000000000000 0x0000000000000000 0x0000000000000000
+                 0x0000000000000000 0x0000000000000000  RW     0x10
+  GNU_RELRO      0x0000000000002d58 0x0000000000003d58 0x0000000000003d58
+                 0x00000000000002a8 0x00000000000002a8  R      0x1
+=== readelf GNU_RELRO / GNU_STACK (vuln) ===
+  GNU_STACK      0x0000000000000000 0x0000000000000000 0x0000000000000000
+                 0x0000000000000000 0x0000000000000000  RWE    0x10

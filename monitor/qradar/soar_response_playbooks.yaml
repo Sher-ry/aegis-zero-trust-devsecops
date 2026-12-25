@@ -1,0 +1,43 @@
+version: "1.0"
+playbooks:
+  - id: PB-001
+    name: Credential Stuffing Auto-Containment
+    trigger_event: AUTH_FAILURE
+    condition: "count >= 5 in 60s per source_ip"
+    mitre_technique: T1110.001
+    automated_actions:
+      - quarantine_source_ip_in_redis_tls:
+          ttl_seconds: 300
+      - emit_qradar_offense_severity: 8
+
+  - id: PB-002
+    name: Web Binary Exploit Containment
+    trigger_event: BINARY_EXPLOIT_BLOCKED
+    condition: "severity >= 8"
+    mitre_technique: T1203
+    automated_actions:
+      - quarantine_source_ip_in_redis_tls:
+          ttl_seconds: 300
+      - revoke_active_jwt_jti: true
+      - capture_forensic_leef_event: true
+
+  - id: PB-003
+    name: SSRF Cloud Metadata Defense
+    trigger_event: SSRF_METADATA_BLOCKED
+    condition: "any occurrence"
+    mitre_technique: T1552.005
+    automated_actions:
+      - quarantine_source_ip_in_redis_tls:
+          ttl_seconds: 300
+      - revoke_active_jwt_jti: true
+      - alert_soc_lead: true
+
+  - id: PB-004
+    name: AI High-Confidence Anomaly Response
+    trigger_event: AI_HIGH_RISK_ANOMALY
+    condition: "risk_score >= 0.85"
+    mitre_technique: T1071
+    automated_actions:
+      - quarantine_source_ip_in_redis_tls:
+          ttl_seconds: 300
+      - revoke_active_jwt_jti: true

@@ -1,0 +1,23 @@
+src/security/policies/authz_test.rego:71:
+data.aegis.authz_test.test_quarantined_ip_denied: PASS (1.454261ms)
+src/security/policies/authz_test.rego:58:
+data.aegis.authz_test.test_high_risk_score_denied: PASS (2.433792ms)
+src/security/policies/authz_test.rego:6:
+data.aegis.authz_test.test_admin_rotate_with_mfa_allowed: PASS (2.430736ms)
+src/security/policies/authz_test.rego:19:
+data.aegis.authz_test.test_admin_rotate_without_mfa_denied: PASS (1.132304ms)
+src/security/policies/authz_test.rego:84:
+data.aegis.authz_test.test_write_without_csrf_denied: PASS (2.642931ms)
+
+k8s/policies/k8s_admission_test.rego:6:
+data.aegis.k8s.admission_test.test_hardened_deployment_passes: PASS (2.716411ms)
+
+src/security/policies/authz_test.rego:32:
+data.aegis.authz_test.test_auditor_no_read_up_confidential: PASS (2.277073ms)
+src/security/policies/authz_test.rego:45:
+data.aegis.authz_test.test_analyst_read_confidential_allowed: PASS (2.202313ms)
+
+k8s/policies/k8s_admission_test.rego:27:
+data.aegis.k8s.admission_test.test_insecure_deployment_blocked: PASS (3.348236ms)
+--------------------------------------------------------------------------------
+PASS: 9/9

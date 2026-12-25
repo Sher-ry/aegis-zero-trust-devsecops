@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- IBM QRadar Custom DSM Event Extraction Mapping for COMSATS-Aegis LEEF 2.0 -->
+<dsmConfiguration xmlns="http://www.ibm.com/qradar/dsm">
+  <logSourceType>
+    <name>COMSATS-Aegis-ZeroTrustPlatform</name>
+    <protocol>Syslog</protocol>
+    <format>LEEF 2.0</format>
+    <vendor>COMSATS-Aegis</vendor>
+    <product>ZeroTrustPlatform</product>
+    <version>1.0</version>
+  </logSourceType>
+  <customProperties>
+    <property name="AegisMITRETechnique" regex="mitreTechnique=([^\t\r\n]+)" captureGroup="1" />
+    <property name="AegisBinarySignal" regex="binarySignal=([^\t\r\n]+)" captureGroup="1" />
+    <property name="AegisAIScore" regex="aiScore=([0-9.]+)" captureGroup="1" />
+    <property name="AegisPayloadEntropy" regex="entropy=([0-9.]+)" captureGroup="1" />
+  </customProperties>
+  <eventMappings>
+    <mapping eventId="AUTH_FAILURE" qradarCategory="Authentication" severity="5" />
+    <mapping eventId="OPA_POLICY_DENY" qradarCategory="Access Control" severity="6" />
+    <mapping eventId="INJECTION_BLOCKED" qradarCategory="Web Exploit" severity="7" />
+    <mapping eventId="SQLI_QUERY_BLOCKED" qradarCategory="Web Exploit" severity="7" />
+    <mapping eventId="SSRF_METADATA_BLOCKED" qradarCategory="Credential Access" severity="9" />
+    <mapping eventId="BINARY_EXPLOIT_BLOCKED" qradarCategory="Binary Exploit" severity="9" />
+    <mapping eventId="AI_HIGH_RISK_ANOMALY" qradarCategory="Anomaly Detection" severity="9" />
+    <mapping eventId="KEY_ROTATED" qradarCategory="Audit" severity="3" />
+  </eventMappings>
+</dsmConfiguration>

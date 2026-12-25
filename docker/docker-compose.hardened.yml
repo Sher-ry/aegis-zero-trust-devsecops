@@ -1,0 +1,201 @@
+# CIS Docker Benchmark Hardened Compose Topology
+name: aegis-platform
+
+services:
+  api:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile.api
+    image: ghcr.io/comsats-cyc386/aegis-api:1.0.0
+    read_only: true
+    user: "10001:10001"
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=64m
+      - /var/lib/aegis/logs:rw,noexec,nosuid,size=128m
+      - /var/lib/aegis/data:rw,noexec,nosuid,size=128m
+    environment:
+      AEGIS_VAULT_ADDR: http://vault:8200
+      AEGIS_OPA_URL: http://opa:8181
+      AEGIS_REDIS_HOST: redis-tls
+      AEGIS_REDIS_PORT: "6379"
+      AEGIS_KAFKA_BOOTSTRAP: kafka:9093
+      AEGIS_ALLOW_DEMO_IP_HEADER: "0"
+    ports:
+      - "127.0.0.1:8443:8443"
+    networks:
+      - edge_net
+      - core_net
+      - data_net
+      - siem_net
+    deploy:
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: 512M
+    depends_on:
+      - opa
+      - redis-tls
+      - vault
+
+  worker:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile.worker
+    image: ghcr.io/comsats-cyc386/aegis-worker:1.0.0
+    read_only: true
+    user: "10001:10001"
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=64m
+    networks:
+      - core_net
+      - siem_net
+    deploy:
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: 512M
+
+  opa:
+    image: openpolicyagent/opa:1.0.0-static
+    command: ["run", "--server", "--addr=0.0.0.0:8181", "/policies/authz.rego"]
+    read_only: true
+    user: "1000:1000"
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    volumes:
+      - ../src/security/policies:/policies:ro
+    networks:
+      - core_net
+
+  redis-tls:
+    image: redis:7.4.2-alpine
+    command:
+      - redis-server
+      - --port
+      - "0"
+      - --tls-port
+      - "6379"
+      - --tls-cert-file
+      - /certs/redis.crt
+      - --tls-key-file
+      - /certs/redis.key
+      - --tls-ca-cert-file
+      - /certs/ca.crt
+      - --tls-protocols
+      - TLSv1.3
+      - --requirepass
+      - "${REDIS_PASSWORD:?set REDIS_PASSWORD}"
+      - --appendonly
+      - "yes"
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    volumes:
+      - ../runtime/certs:/certs:ro
+      - redis_data:/data
+    networks:
+      - data_net
+
+  vault:
+    image: hashicorp/vault:1.18.3
+    command: ["server", "-config=/vault/config/vault.hcl"]
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    cap_add:
+      - IPC_LOCK
+    networks:
+      - core_net
+      - data_net
+
+  kafka:
+    image: apache/kafka:3.9.0
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    environment:
+      KAFKA_NODE_ID: "1"
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: SASL_SSL://:9093,CONTROLLER://:9094
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,SASL_SSL:SASL_SSL
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9094
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
+    networks:
+      - data_net
+      - siem_net
+
+  prometheus:
+    image: prom/prometheus:v3.0.1
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    volumes:
+      - ../monitor/prometheus:/etc/prometheus:ro
+      - prom_data:/prometheus
+    networks:
+      - siem_net
+
+  grafana:
+    image: grafana/grafana:11.4.0
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    environment:
+      GF_SECURITY_DISABLE_GRAVATAR: "true"
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_SERVER_ROOT_URL: "https://localhost/grafana/"
+    volumes:
+      - ../monitor/grafana/datasources:/etc/grafana/provisioning/datasources:ro
+      - ../monitor/grafana/dashboards:/etc/grafana/provisioning/dashboards:ro
+    networks:
+      - siem_net
+
+  loki:
+    image: grafana/loki:3.3.2
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    volumes:
+      - ../monitor/loki/loki-config.yml:/etc/loki/local-config.yaml:ro
+    networks:
+      - siem_net
+
+networks:
+  edge_net:
+    driver: bridge
+  core_net:
+    driver: bridge
+    internal: true
+  data_net:
+    driver: bridge
+    internal: true
+  siem_net:
+    driver: bridge
+    internal: true
+
+volumes:
+  redis_data:
+  prom_data:

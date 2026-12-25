@@ -1,0 +1,123 @@
+
+Report Summary
+
+┌───────────────────────────────────────────────────────┬────────────┬───────────────────┐
+│                        Target                         │    Type    │ Misconfigurations │
+├───────────────────────────────────────────────────────┼────────────┼───────────────────┤
+│ docker/Dockerfile.api                                 │ dockerfile │         0         │
+├───────────────────────────────────────────────────────┼────────────┼───────────────────┤
+│ docker/Dockerfile.worker                              │ dockerfile │         0         │
+├───────────────────────────────────────────────────────┼────────────┼───────────────────┤
+│ iac                                                   │ terraform  │         0         │
+├───────────────────────────────────────────────────────┼────────────┼───────────────────┤
+│ k8s/helm/aegis-platform/templates/deployment.yaml     │    helm    │         1         │
+├───────────────────────────────────────────────────────┼────────────┼───────────────────┤
+│ k8s/helm/aegis-platform/templates/networkpolicy.yaml  │    helm    │         0         │
+├───────────────────────────────────────────────────────┼────────────┼───────────────────┤
+│ k8s/helm/aegis-platform/templates/service.yaml        │    helm    │         0         │
+├───────────────────────────────────────────────────────┼────────────┼───────────────────┤
+│ k8s/helm/aegis-platform/templates/serviceaccount.yaml │    helm    │         0         │
+├───────────────────────────────────────────────────────┼────────────┼───────────────────┤
+│ k8s/manifests/00-namespace-pss.yaml                   │ kubernetes │         0         │
+├───────────────────────────────────────────────────────┼────────────┼───────────────────┤
+│ k8s/manifests/01-rbac.yaml                            │ kubernetes │         0         │
+├───────────────────────────────────────────────────────┼────────────┼───────────────────┤
+│ k8s/manifests/02-network-policies.yaml                │ kubernetes │         0         │
+├───────────────────────────────────────────────────────┼────────────┼───────────────────┤
+│ k8s/manifests/03-runtimeclass.yaml                    │ kubernetes │         0         │
+├───────────────────────────────────────────────────────┼────────────┼───────────────────┤
+│ k8s/manifests/04-api-deployment.yaml                  │ kubernetes │         1         │
+├───────────────────────────────────────────────────────┼────────────┼───────────────────┤
+│ k8s/manifests/05-worker-deployment.yaml               │ kubernetes │         1         │
+├───────────────────────────────────────────────────────┼────────────┼───────────────────┤
+│ k8s/policies/kyverno-policies.yaml                    │ kubernetes │         0         │
+├───────────────────────────────────────────────────────┼────────────┼───────────────────┤
+│ k8s/policies/opa-gatekeeper-constraints.yaml          │ kubernetes │         0         │
+├───────────────────────────────────────────────────────┼────────────┼───────────────────┤
+│ k8s/policies/opa-gatekeeper-template.yaml             │ kubernetes │         0         │
+└───────────────────────────────────────────────────────┴────────────┴───────────────────┘
+Legend:
+- '-': Not scanned
+- '0': Clean (no security findings detected)
+
+
+k8s/helm/aegis-platform/templates/deployment.yaml (helm)
+========================================================
+Tests: 98 (SUCCESSES: 97, FAILURES: 1)
+Failures: 1 (LOW: 0, MEDIUM: 1, HIGH: 0, CRITICAL: 0)
+
+KSV-0125 (MEDIUM): Container aegis-api in deployment aegis-platform (namespace: aegis-prod) uses an image from an untrusted registry.
+════════════════════════════════════════════════════════════════════════════════
+Ensure that all containers use images only from trusted registry domains.
+
+See https://avd.aquasec.com/misconfig/ksv-0125
+────────────────────────────────────────────────────────────────────────────────
+ k8s/helm/aegis-platform/templates/deployment.yaml:35-70
+────────────────────────────────────────────────────────────────────────────────
+  35 ┌         - name: aegis-api
+  36 │           image: "ghcr.io/comsats-cyc386/aegis-api:1.0.0"
+  37 │           imagePullPolicy: Always
+  38 │           ports:
+  39 │             - name: https
+  40 │               containerPort: 8443
+  41 │           securityContext:
+  42 │             allowPrivilegeEscalation: false
+  43 └             capabilities:
+  ..   
+────────────────────────────────────────────────────────────────────────────────
+
+
+
+k8s/manifests/04-api-deployment.yaml (kubernetes)
+=================================================
+Tests: 99 (SUCCESSES: 98, FAILURES: 1)
+Failures: 1 (LOW: 0, MEDIUM: 1, HIGH: 0, CRITICAL: 0)
+
+KSV-0125 (MEDIUM): Container aegis-api in deployment aegis-api (namespace: aegis-prod) uses an image from an untrusted registry.
+════════════════════════════════════════════════════════════════════════════════
+Ensure that all containers use images only from trusted registry domains.
+
+See https://avd.aquasec.com/misconfig/ksv-0125
+────────────────────────────────────────────────────────────────────────────────
+ k8s/manifests/04-api-deployment.yaml:35-83
+────────────────────────────────────────────────────────────────────────────────
+  35 ┌         - name: aegis-api
+  36 │           image: ghcr.io/comsats-cyc386/aegis-api:1.0.0
+  37 │           imagePullPolicy: Always
+  38 │           ports:
+  39 │             - name: https
+  40 │               containerPort: 8443
+  41 │           securityContext:
+  42 │             allowPrivilegeEscalation: false
+  43 └             readOnlyRootFilesystem: true
+  ..   
+────────────────────────────────────────────────────────────────────────────────
+
+
+
+k8s/manifests/05-worker-deployment.yaml (kubernetes)
+====================================================
+Tests: 98 (SUCCESSES: 97, FAILURES: 1)
+Failures: 1 (LOW: 0, MEDIUM: 1, HIGH: 0, CRITICAL: 0)
+
+KSV-0125 (MEDIUM): Container aegis-worker in deployment aegis-worker (namespace: aegis-prod) uses an image from an untrusted registry.
+════════════════════════════════════════════════════════════════════════════════
+Ensure that all containers use images only from trusted registry domains.
+
+See https://avd.aquasec.com/misconfig/ksv-0125
+────────────────────────────────────────────────────────────────────────────────
+ k8s/manifests/05-worker-deployment.yaml:29-51
+────────────────────────────────────────────────────────────────────────────────
+  29 ┌         - name: aegis-worker
+  30 │           image: ghcr.io/comsats-cyc386/aegis-worker:1.0.0
+  31 │           imagePullPolicy: Always
+  32 │           securityContext:
+  33 │             allowPrivilegeEscalation: false
+  34 │             readOnlyRootFilesystem: true
+  35 │             runAsNonRoot: true
+  36 │             runAsUser: 10001
+  37 └             capabilities:
+  ..   
+────────────────────────────────────────────────────────────────────────────────
+
+

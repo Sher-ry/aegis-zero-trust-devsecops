@@ -1,0 +1,272 @@
+Run started:2026-12-25 13:08:30.281543+00:00
+
+Test results:
+>> Issue: [B404:blacklist] Consider possible security implications associated with the subprocess module.
+   Severity: Low   Confidence: High
+   CWE: CWE-78 (https://cwe.mitre.org/data/definitions/78.html)
+   More Info: https://bandit.readthedocs.io/en/1.9.4/blacklists/blacklist_imports.html#b404-import-subprocess
+   Location: src/security/auth_oidc_opa.py:10:0
+9	import secrets
+10	import subprocess
+11	import time
+
+--------------------------------------------------
+>> Issue: [B105:hardcoded_password_string] Possible hardcoded password: '/api/v1/auth/token'
+   Severity: Low   Confidence: Medium
+   CWE: CWE-259 (https://cwe.mitre.org/data/definitions/259.html)
+   More Info: https://bandit.readthedocs.io/en/1.9.4/plugins/b105_hardcoded_password_string.html
+   Location: src/security/auth_oidc_opa.py:49:12
+48	            "issuer": self.issuer,
+49	            "token_endpoint": "/api/v1/auth/token",
+50	            "jwks_uri": "/.well-known/jwks.json",
+51	            "id_token_signing_alg_values_supported": ["RS256"],
+52	            "grant_types_supported": ["password", "client_credentials"],
+53	            "scopes_supported": ["openid", "profile", "ledger:read", "ledger:write", "admin:rotate"],
+54	        }
+55	
+56	    def jwks(self) -> Dict[str, Any]:
+57	        nums = self._public_key.public_numbers()
+
+--------------------------------------------------
+>> Issue: [B110:try_except_pass] Try, Except, Pass detected.
+   Severity: Low   Confidence: High
+   CWE: CWE-703 (https://cwe.mitre.org/data/definitions/703.html)
+   More Info: https://bandit.readthedocs.io/en/1.9.4/plugins/b110_try_except_pass.html
+   Location: src/security/auth_oidc_opa.py:147:8
+146	                    return bool(result.get("allow", False)), list(result.get("deny_reasons", []))
+147	        except Exception:
+148	            pass
+149	
+
+--------------------------------------------------
+>> Issue: [B603:subprocess_without_shell_equals_true] subprocess call - check for execution of untrusted input.
+   Severity: Low   Confidence: High
+   CWE: CWE-78 (https://cwe.mitre.org/data/definitions/78.html)
+   More Info: https://bandit.readthedocs.io/en/1.9.4/plugins/b603_subprocess_without_shell_equals_true.html
+   Location: src/security/auth_oidc_opa.py:153:23
+152	            try:
+153	                proc = subprocess.run(
+154	                    [
+155	                        str(self.opa_bin),
+156	                        "eval",
+157	                        "--format=json",
+158	                        "-d",
+159	                        str(self.policy_path),
+160	                        "-I",
+161	                        "data.aegis.authz",
+162	                    ],
+163	                    input=json.dumps(input_doc),
+164	                    text=True,
+165	                    capture_output=True,
+166	                    timeout=3.0,
+167	                    check=False,
+168	                )
+169	                if proc.returncode == 0:
+
+--------------------------------------------------
+>> Issue: [B110:try_except_pass] Try, Except, Pass detected.
+   Severity: Low   Confidence: High
+   CWE: CWE-703 (https://cwe.mitre.org/data/definitions/703.html)
+   More Info: https://bandit.readthedocs.io/en/1.9.4/plugins/b110_try_except_pass.html
+   Location: src/security/auth_oidc_opa.py:174:12
+173	                    return bool(value.get("allow", False)), list(value.get("deny_reasons", []))
+174	            except Exception:
+175	                pass
+176	
+
+--------------------------------------------------
+>> Issue: [B110:try_except_pass] Try, Except, Pass detected.
+   Severity: Low   Confidence: High
+   CWE: CWE-703 (https://cwe.mitre.org/data/definitions/703.html)
+   More Info: https://bandit.readthedocs.io/en/1.9.4/plugins/b110_try_except_pass.html
+   Location: src/security/crypto_vault.py:116:12
+115	                        }
+116	            except Exception:
+117	                pass
+118	        return {
+
+--------------------------------------------------
+>> Issue: [B110:try_except_pass] Try, Except, Pass detected.
+   Severity: Low   Confidence: High
+   CWE: CWE-703 (https://cwe.mitre.org/data/definitions/703.html)
+   More Info: https://bandit.readthedocs.io/en/1.9.4/plugins/b110_try_except_pass.html
+   Location: src/security/crypto_vault.py:142:12
+141	                        }
+142	            except Exception:
+143	                pass
+144	        return {"source": "local-fallback", "latest_version": 0}
+
+--------------------------------------------------
+>> Issue: [B110:try_except_pass] Try, Except, Pass detected.
+   Severity: Low   Confidence: High
+   CWE: CWE-703 (https://cwe.mitre.org/data/definitions/703.html)
+   More Info: https://bandit.readthedocs.io/en/1.9.4/plugins/b110_try_except_pass.html
+   Location: src/security/crypto_vault.py:162:12
+161	                        return kid, raw[:32]
+162	            except Exception:
+163	                pass
+164	        seed = secrets.token_bytes(32)
+
+--------------------------------------------------
+>> Issue: [B404:blacklist] Consider possible security implications associated with the subprocess module.
+   Severity: Low   Confidence: High
+   CWE: CWE-78 (https://cwe.mitre.org/data/definitions/78.html)
+   More Info: https://bandit.readthedocs.io/en/1.9.4/blacklists/blacklist_imports.html#b404-import-subprocess
+   Location: src/services/app.py:21:0
+20	import sqlite3
+21	import subprocess
+22	import time
+
+--------------------------------------------------
+>> Issue: [B105:hardcoded_password_string] Possible hardcoded password: '370037'
+   Severity: Low   Confidence: Medium
+   CWE: CWE-259 (https://cwe.mitre.org/data/definitions/259.html)
+   More Info: https://bandit.readthedocs.io/en/1.9.4/plugins/b105_hardcoded_password_string.html
+   Location: src/services/app.py:118:16
+117	                "role": "admin",
+118	                "mfa_secret": "370037",
+119	            },
+120	            "kamal": {
+121	                "hash": bcrypt.hashpw(b"AegisAnalyst!2026", bcrypt.gensalt(rounds=4)),
+122	                "role": "analyst",
+123	                "mfa_secret": "360036",
+
+--------------------------------------------------
+>> Issue: [B105:hardcoded_password_string] Possible hardcoded password: '360036'
+   Severity: Low   Confidence: Medium
+   CWE: CWE-259 (https://cwe.mitre.org/data/definitions/259.html)
+   More Info: https://bandit.readthedocs.io/en/1.9.4/plugins/b105_hardcoded_password_string.html
+   Location: src/services/app.py:123:16
+122	                "role": "analyst",
+123	                "mfa_secret": "360036",
+124	            },
+125	            "operator": {
+126	                "hash": bcrypt.hashpw(b"AegisOps!2026", bcrypt.gensalt(rounds=4)),
+127	                "role": "operator",
+128	                "mfa_secret": None,
+
+--------------------------------------------------
+>> Issue: [B105:hardcoded_password_string] Possible hardcoded password: 'None'
+   Severity: Low   Confidence: Medium
+   CWE: CWE-259 (https://cwe.mitre.org/data/definitions/259.html)
+   More Info: https://bandit.readthedocs.io/en/1.9.4/plugins/b105_hardcoded_password_string.html
+   Location: src/services/app.py:128:16
+127	                "role": "operator",
+128	                "mfa_secret": None,
+129	            },
+130	            "auditor": {
+131	                "hash": bcrypt.hashpw(b"AegisAudit!2026", bcrypt.gensalt(rounds=4)),
+132	                "role": "auditor",
+133	                "mfa_secret": None,
+
+--------------------------------------------------
+>> Issue: [B105:hardcoded_password_string] Possible hardcoded password: 'None'
+   Severity: Low   Confidence: Medium
+   CWE: CWE-259 (https://cwe.mitre.org/data/definitions/259.html)
+   More Info: https://bandit.readthedocs.io/en/1.9.4/plugins/b105_hardcoded_password_string.html
+   Location: src/services/app.py:133:16
+132	                "role": "auditor",
+133	                "mfa_secret": None,
+134	            },
+135	        }
+136	
+137	        self.metrics: Dict[str, int] = {
+138	            "http_requests_total": 0,
+
+--------------------------------------------------
+>> Issue: [B110:try_except_pass] Try, Except, Pass detected.
+   Severity: Low   Confidence: High
+   CWE: CWE-703 (https://cwe.mitre.org/data/definitions/703.html)
+   More Info: https://bandit.readthedocs.io/en/1.9.4/plugins/b110_try_except_pass.html
+   Location: src/services/app.py:280:12
+279	                        state.opa.last_engine = "opa-server-live"
+280	            except Exception:
+281	                pass
+282	        return {
+
+--------------------------------------------------
+>> Issue: [B105:hardcoded_password_string] Possible hardcoded password: 'Bearer'
+   Severity: Low   Confidence: Medium
+   CWE: CWE-259 (https://cwe.mitre.org/data/definitions/259.html)
+   More Info: https://bandit.readthedocs.io/en/1.9.4/plugins/b105_hardcoded_password_string.html
+   Location: src/services/app.py:471:12
+470	            "access_token": token,
+471	            "token_type": "Bearer",
+472	            "expires_in": 900,
+473	            "role": user["role"],
+474	            "mfa_verified": mfa_ok,
+475	            "csrf_token": csrf_tok,
+476	        }
+477	
+478	    @app.post("/api/v1/ledger/records")
+479	    def create_record(
+
+--------------------------------------------------
+>> Issue: [B603:subprocess_without_shell_equals_true] subprocess call - check for execution of untrusted input.
+   Severity: Low   Confidence: High
+   CWE: CWE-78 (https://cwe.mitre.org/data/definitions/78.html)
+   More Info: https://bandit.readthedocs.io/en/1.9.4/plugins/b603_subprocess_without_shell_equals_true.html
+   Location: src/services/app.py:636:19
+635	        try:
+636	            proc = subprocess.run(
+637	                [str(HARDENED_PARSER)],
+638	                input=req.frame + "\n",
+639	                text=True,
+640	                capture_output=True,
+641	                timeout=2.0,
+642	                check=False,
+643	            )
+644	        except subprocess.TimeoutExpired as exc:
+
+--------------------------------------------------
+>> Issue: [B110:try_except_pass] Try, Except, Pass detected.
+   Severity: Low   Confidence: High
+   CWE: CWE-703 (https://cwe.mitre.org/data/definitions/703.html)
+   More Info: https://bandit.readthedocs.io/en/1.9.4/plugins/b110_try_except_pass.html
+   Location: src/services/redis_cache.py:155:12
+154	                self._client.delete(f"aegis:quarantine:{ip}")
+155	            except Exception:
+156	                pass
+157	        self._mem_quarantine.pop(ip, None)
+
+--------------------------------------------------
+>> Issue: [B110:try_except_pass] Try, Except, Pass detected.
+   Severity: Low   Confidence: High
+   CWE: CWE-703 (https://cwe.mitre.org/data/definitions/703.html)
+   More Info: https://bandit.readthedocs.io/en/1.9.4/plugins/b110_try_except_pass.html
+   Location: src/services/redis_cache.py:166:12
+165	                    self._client.delete(*keys)
+166	            except Exception:
+167	                pass
+168	        prefix = f"aegis:rl:{prefix_key}:"
+
+--------------------------------------------------
+>> Issue: [B110:try_except_pass] Try, Except, Pass detected.
+   Severity: Low   Confidence: High
+   CWE: CWE-703 (https://cwe.mitre.org/data/definitions/703.html)
+   More Info: https://bandit.readthedocs.io/en/1.9.4/plugins/b110_try_except_pass.html
+   Location: src/services/siem_correlator.py:107:8
+106	            )
+107	        except Exception:
+108	            pass
+109	
+
+--------------------------------------------------
+
+Code scanned:
+	Total lines of code: 2844
+	Total lines skipped (#nosec): 0
+	Total potential issues skipped due to specifically being disabled (e.g., #nosec BXXX): 0
+
+Run metrics:
+	Total issues (by severity):
+		Undefined: 0
+		Low: 19
+		Medium: 0
+		High: 0
+	Total issues (by confidence):
+		Undefined: 0
+		Low: 0
+		Medium: 6
+		High: 13
+Files skipped (0):

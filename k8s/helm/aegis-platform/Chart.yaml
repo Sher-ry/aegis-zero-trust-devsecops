@@ -1,0 +1,6 @@
+apiVersion: v2
+name: aegis-platform
+description: Hardened Zero-Trust DevSecOps Microservices Helm Chart (CYC386 COMSATS)
+type: application
+version: 1.0.0
+appVersion: "1.0.0"

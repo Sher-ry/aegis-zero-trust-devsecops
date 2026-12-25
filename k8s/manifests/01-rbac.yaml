@@ -1,0 +1,31 @@
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: aegis-api-sa
+  namespace: aegis-prod
+automountServiceAccountToken: false
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: aegis-api-reader
+  namespace: aegis-prod
+rules:
+  - apiGroups: [""]
+    resources: ["configmaps"]
+    resourceNames: ["aegis-runtime-config"]
+    verbs: ["get"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: aegis-api-reader-binding
+  namespace: aegis-prod
+subjects:
+  - kind: ServiceAccount
+    name: aegis-api-sa
+    namespace: aegis-prod
+roleRef:
+  kind: Role
+  name: aegis-api-reader
+  apiGroup: rbac.authorization.k8s.io

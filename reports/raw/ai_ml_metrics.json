@@ -1,0 +1,63 @@
+{
+  "dataset_total_samples": 6300,
+  "train_samples": 4725,
+  "test_samples": 1575,
+  "normal_samples": 4200,
+  "attack_samples": 2100,
+  "training_time_seconds": 1.681,
+  "accuracy": 1.0,
+  "precision": 1.0,
+  "recall": 1.0,
+  "f1_score": 1.0,
+  "roc_auc": 1.0,
+  "false_positive_rate": 0.0,
+  "confusion_matrix": {
+    "tn": 1050,
+    "fp": 0,
+    "fn": 0,
+    "tp": 525
+  },
+  "per_attack_class_recall": {
+    "adversarial_evasion": 1.0,
+    "binary_overflow_probe": 1.0,
+    "credential_stuffing": 1.0,
+    "slow_exfiltration": 1.0,
+    "sqli_xss_fuzzing": 1.0,
+    "ssrf_metadata_probe": 1.0
+  },
+  "adversarial_15pct_perturbation_recall": 1.0,
+  "top_features": [
+    {
+      "feature": "error_4xx_5xx_ratio",
+      "importance": 0.2505
+    },
+    {
+      "feature": "off_hours_indicator",
+      "importance": 0.2374
+    },
+    {
+      "feature": "special_char_ratio",
+      "importance": 0.1971
+    },
+    {
+      "feature": "session_age_seconds",
+      "importance": 0.1025
+    },
+    {
+      "feature": "payload_entropy",
+      "importance": 0.0649
+    },
+    {
+      "feature": "req_rate_per_min",
+      "importance": 0.0517
+    },
+    {
+      "feature": "payload_size_bytes",
+      "importance": 0.0329
+    },
+    {
+      "feature": "format_specifier_count",
+      "importance": 0.0308
+    }
+  ]
+}

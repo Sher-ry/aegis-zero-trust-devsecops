@@ -1,0 +1,81 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 380" width="960" height="380">
+  <defs>
+    <marker id="arr2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#111111"/>
+    </marker>
+    <style>
+      text { font-family: "Liberation Sans", "DejaVu Sans", Arial, sans-serif; fill: #111111; }
+      .title { font-size: 17px; font-weight: bold; }
+      .label { font-size: 12.5px; font-weight: bold; }
+      .sub { font-size: 11px; fill: #222222; }
+      .zone { fill: #fafafa; stroke: #666666; stroke-width: 1.2; stroke-dasharray: 5,4; }
+      .box { fill: #ffffff; stroke: #111111; stroke-width: 1.6; }
+      .box-fill { fill: #efefef; stroke: #111111; stroke-width: 1.6; }
+      .box-dashed { fill: #ffffff; stroke: #444444; stroke-width: 1.5; stroke-dasharray: 5,3; }
+      .edge { fill: none; stroke: #111111; stroke-width: 1.5; marker-end: url(#arr2); }
+      .edge-dash { fill: none; stroke: #444444; stroke-width: 1.3; stroke-dasharray: 4,3; marker-end: url(#arr2); }
+    </style>
+  </defs>
+
+  <rect x="0" y="0" width="960" height="380" fill="#ffffff"/>
+  <text x="480" y="30" text-anchor="middle" class="title">Web-Based Binary Hardening and Automated SIEM / SOAR Response Flow</text>
+
+  <!-- Step 1: Web Input -->
+  <rect x="24" y="138" width="150" height="104" class="box"/>
+  <text x="99" y="166" text-anchor="middle" class="label">1. Web Frame Input</text>
+  <line x1="36" y1="176" x2="162" y2="176" stroke="#888888" stroke-width="0.9"/>
+  <text x="99" y="198" text-anchor="middle" class="sub">POST /parse-binary</text>
+  <text x="99" y="216" text-anchor="middle" class="sub">JWT + TLS Session</text>
+  <text x="99" y="232" text-anchor="middle" class="sub">stdin Pipe (2s Limit)</text>
+
+  <!-- Step 2: PEP + PDP -->
+  <rect x="206" y="138" width="152" height="104" class="box-fill"/>
+  <text x="282" y="166" text-anchor="middle" class="label">2. Gateway &amp; OPA</text>
+  <line x1="218" y1="176" x2="346" y2="176" stroke="#888888" stroke-width="0.9"/>
+  <text x="282" y="198" text-anchor="middle" class="sub">Verify RS256 Token</text>
+  <text x="282" y="216" text-anchor="middle" class="sub">Check IP Quarantine</text>
+  <text x="282" y="232" text-anchor="middle" class="sub">No Shell Execution</text>
+
+  <!-- Step 3A: Hardened Build (Top) -->
+  <rect x="394" y="64" width="236" height="130" class="box"/>
+  <text x="512" y="90" text-anchor="middle" class="label">3A. Hardened C11 Sandbox</text>
+  <line x1="408" y1="100" x2="616" y2="100" stroke="#888888" stroke-width="0.9"/>
+  <text x="512" y="122" text-anchor="middle" class="sub">Bounded memcpy + explicit_bzero</text>
+  <text x="512" y="140" text-anchor="middle" class="sub">Constant "%s" + Tag Allowlist</text>
+  <text x="512" y="158" text-anchor="middle" class="sub">__builtin_mul_overflow (uint32)</text>
+  <text x="512" y="176" text-anchor="middle" class="sub">PIE | Full RELRO | Canary | NX | CET</text>
+
+  <!-- Step 3B: Vulnerable Comparison (Bottom) -->
+  <rect x="394" y="220" width="236" height="114" class="box-dashed"/>
+  <text x="512" y="246" text-anchor="middle" class="label">3B. Unhardened Demo Binary</text>
+  <line x1="408" y1="256" x2="616" y2="256" stroke="#888888" stroke-width="0.9"/>
+  <text x="512" y="278" text-anchor="middle" class="sub">Format Leak: 5652b62b.00000000...</text>
+  <text x="512" y="296" text-anchor="middle" class="sub">Overflow: 0x41414141 -&gt; 0x42424242</text>
+  <text x="512" y="314" text-anchor="middle" class="sub">16-bit Wrap: 256 x 256 -&gt; 0 bytes</text>
+
+  <!-- Step 4: SIEM & AI -->
+  <rect x="668" y="64" width="268" height="116" class="box-fill"/>
+  <text x="802" y="90" text-anchor="middle" class="label">4. Detection &amp; IBM QRadar</text>
+  <line x1="682" y1="100" x2="922" y2="100" stroke="#888888" stroke-width="0.9"/>
+  <text x="802" y="122" text-anchor="middle" class="sub">Emit LEEF 2.0 (sev=9, T1203)</text>
+  <text x="802" y="140" text-anchor="middle" class="sub">Log Entropy &amp; Binary Signal</text>
+  <text x="802" y="158" text-anchor="middle" class="sub">AI Ensemble Risk Score (&gt;= 0.85)</text>
+
+  <!-- Step 5: SOAR Containment -->
+  <rect x="668" y="218" width="268" height="116" class="box"/>
+  <text x="802" y="244" text-anchor="middle" class="label">5. Automated SOAR Response</text>
+  <line x1="682" y1="254" x2="922" y2="254" stroke="#888888" stroke-width="0.9"/>
+  <text x="802" y="276" text-anchor="middle" class="sub">Quarantine Attacker IP (TLS Redis)</text>
+  <text x="802" y="294" text-anchor="middle" class="sub">Revoke Active JWT jti Immediately</text>
+  <text x="802" y="312" text-anchor="middle" class="sub">Increment Prometheus Alert Metrics</text>
+
+  <!-- Arrows -->
+  <line x1="174" y1="190" x2="206" y2="190" class="edge"/>
+  <path d="M 358 170 L 376 170 L 376 128 L 394 128" class="edge"/>
+  <path d="M 358 212 L 376 212 L 376 276 L 394 276" class="edge-dash"/>
+  <line x1="630" y1="122" x2="668" y2="122" class="edge"/>
+  <line x1="802" y1="180" x2="802" y2="218" class="edge"/>
+
+  <!-- Bottom note -->
+  <text x="480" y="362" text-anchor="middle" class="sub">Note: Only the hardened binary (3A) runs behind the API endpoint. Build 3B is strictly isolated for local educational comparison.</text>
+</svg>

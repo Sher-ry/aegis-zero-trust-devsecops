@@ -1,0 +1,9 @@
+make: Entering directory '/home/sherry/SSDD_labFinal/src/native'
+chmod -f 0755 bin/* 2>/dev/null || true
+rm -rf bin
+mkdir -p bin
+gcc -O2 -std=c11 -Wall -Wextra -Wpedantic -Wconversion -Werror=format-security -fstack-protector-strong -D_FORTIFY_SOURCE=2 -fPIE -fcf-protection=full -fno-strict-overflow telemetry_parser.c -o bin/telemetry_parser_hardened -pie -Wl,-z,relro,-z,now -Wl,-z,noexecstack
+chmod 0555 bin/telemetry_parser_hardened
+gcc -O0 -std=c11 -w -DVULNERABLE_BUILD -fno-stack-protector -U_FORTIFY_SOURCE -no-pie telemetry_parser.c -o bin/telemetry_parser_vuln -no-pie -Wl,-z,norelro -Wl,-z,execstack
+chmod 0555 bin/telemetry_parser_vuln
+make: Leaving directory '/home/sherry/SSDD_labFinal/src/native'

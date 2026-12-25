@@ -1,0 +1,13 @@
+=== promtool check config ===
+Checking monitor/prometheus/prometheus.yml
+  SUCCESS: 1 rule files found
+ SUCCESS: monitor/prometheus/prometheus.yml is valid prometheus config file syntax
+
+Checking monitor/prometheus/alert_rules.yml
+  SUCCESS: 5 rules found
+
+
+=== promtool check rules ===
+Checking monitor/prometheus/alert_rules.yml
+  SUCCESS: 5 rules found
+

@@ -1,0 +1,52 @@
+groups:
+  - name: aegis_security_alerts
+    rules:
+      - alert: HighAuthFailureRate
+        expr: rate(aegis_auth_failure_total[5m]) > 0.2
+        for: 1m
+        labels:
+          severity: warning
+          mitre: T1110
+        annotations:
+          summary: "Elevated authentication failure rate detected"
+          description: "Potential credential stuffing or brute force attack in progress."
+
+      - alert: BinaryExploitProbeDetected
+        expr: increase(aegis_binary_blocked_total[5m]) >= 1
+        for: 0m
+        labels:
+          severity: critical
+          mitre: T1203
+        annotations:
+          summary: "Web-reachable binary exploit attempt blocked"
+          description: "Hardened C telemetry parser rejected a malformed or overflow payload."
+
+      - alert: SSRFProbeDetected
+        expr: increase(aegis_ssrf_blocks_total[5m]) >= 1
+        for: 0m
+        labels:
+          severity: critical
+          mitre: T1552.005
+        annotations:
+          summary: "SSRF outbound probe blocked"
+          description: "Blocked attempt to reach internal or cloud metadata endpoint."
+
+      - alert: AIAnomalySpike
+        expr: increase(aegis_ai_anomalies_total[5m]) >= 2
+        for: 0m
+        labels:
+          severity: high
+          mitre: T1071
+        annotations:
+          summary: "AI/ML anomaly ensemble spike"
+          description: "IsolationForest + RandomForest ensemble flagged anomalous telemetry."
+
+      - alert: SOARQuarantineTriggered
+        expr: increase(aegis_soar_actions_total[5m]) >= 1
+        for: 0m
+        labels:
+          severity: high
+          mitre: Response
+        annotations:
+          summary: "SOAR containment action executed"
+          description: "Automated IP quarantine and/or JWT revocation triggered by SIEM."

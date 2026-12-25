@@ -1,0 +1,51 @@
+# Stage 1: Build hardened native C telemetry parser and Python wheels
+FROM debian:12.8-slim AS c-builder
+
+SHELL ["/bin/bash", "-o", "pipefail", "-c"]
+# hadolint ignore=DL3008
+RUN apt-get update && apt-get install -y --no-install-recommends \
+      gcc \
+      libc6-dev \
+      make \
+    && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /build
+COPY src/native/telemetry_parser.c src/native/Makefile ./
+RUN gcc -O2 -std=c11 -Wall -Wextra -Wpedantic -Wconversion -Werror=format-security \
+      -fstack-protector-strong -D_FORTIFY_SOURCE=2 -fPIE -fcf-protection=full \
+      -fno-strict-overflow telemetry_parser.c -o telemetry_parser_hardened \
+      -pie -Wl,-z,relro,-z,now -Wl,-z,noexecstack \
+    && chmod 0555 telemetry_parser_hardened
+
+# Stage 2: Minimal non-root hardened runtime
+FROM python:3.12.8-slim-bookworm
+
+SHELL ["/bin/bash", "-o", "pipefail", "-c"]
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PIP_NO_CACHE_DIR=1 \
+    PIP_DISABLE_PIP_VERSION_CHECK=1 \
+    AEGIS_RUNTIME_DIR=/var/lib/aegis
+
+RUN groupadd --gid 10001 aegis \
+    && useradd --uid 10001 --gid 10001 --shell /usr/sbin/nologin --no-create-home aegis \
+    && mkdir -p /app /var/lib/aegis/logs /var/lib/aegis/data /etc/aegis/certs \
+    && chown -R 10001:10001 /var/lib/aegis
+
+WORKDIR /app
+COPY docker/requirements.txt ./requirements.txt
+RUN pip install --no-cache-dir -r requirements.txt
+
+COPY --chown=10001:10001 src/ /app/src/
+COPY --from=c-builder --chown=0:0 /build/telemetry_parser_hardened /app/src/native/bin/telemetry_parser_hardened
+
+RUN chmod -R a-w /app/src \
+    && chmod 0555 /app/src/native/bin/telemetry_parser_hardened
+
+USER 10001:10001
+EXPOSE 8443
+
+HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
+  CMD ["python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8443/health', timeout=3).read()"]
+
+ENTRYPOINT ["uvicorn", "src.services.app:app", "--host", "0.0.0.0", "--port", "8443", "--no-server-header"]

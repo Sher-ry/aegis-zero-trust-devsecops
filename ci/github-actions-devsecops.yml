@@ -1,0 +1,92 @@
+name: Aegis DevSecOps Security Pipeline
+
+on:
+  push:
+    branches: ["main"]
+  pull_request:
+    branches: ["main"]
+
+permissions:
+  contents: read
+  security-events: write
+
+jobs:
+  sast-bandit-and-codeql:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Run Bandit Python SAST
+        run: |
+          pip install bandit
+          bandit -r src/security src/services src/ai_ml -ll -f json -o bandit-report.json
+      - name: Initialize CodeQL (Python and C/C++)
+        uses: github/codeql-action/init@v3
+        with:
+          languages: python, c-cpp
+          config-file: ./ci/codeql-config.yml
+      - name: Build Hardened Native C Binary
+        run: make -C src/native
+      - name: Perform CodeQL Analysis
+        uses: github/codeql-action/analyze@v3
+
+  sonarqube-scan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: SonarQube Analysis
+        uses: SonarSource/sonarqube-scan-action@v4
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+          SONAR_HOST_URL: ${{ secrets.SONAR_HOST_URL }}
+        with:
+          args: -Dproject.settings=ci/sonar-project.properties
+
+  container-iac-and-policy-gates:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Hadolint Dockerfile Audit
+        uses: hadolint/hadolint-action@v3.1.0
+        with:
+          dockerfile: docker/Dockerfile.api
+      - name: Trivy Misconfiguration and Filesystem Scan
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          scan-type: config
+          scan-ref: .
+          severity: HIGH,CRITICAL
+          exit-code: "1"
+      - name: OPA Rego Policy Verification
+        run: |
+          curl -sSL -o opa https://openpolicyagent.org/downloads/latest/opa_linux_amd64_static
+          chmod +x opa
+          ./opa test src/security/policies/*.rego k8s/policies/*.rego -v
+      - name: Helm Chart Lint
+        run: |
+          curl -sSL https://raw.githubusercontent.com/helm/helm/main/scripts/get-helm-3 | bash
+          helm lint k8s/helm/aegis-platform
+
+  unit-pentest-and-dast:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install Dependencies and Compile Binary
+        run: |
+          pip install -r docker/requirements.txt pytest
+          make -C src/native
+      - name: Run Security & API Pentest Suite
+        run: pytest src/tests -v
+      - name: OWASP ZAP Baseline API Scan
+        uses: zaproxy/action-api-scan@v0.8.0
+        with:
+          target: http://127.0.0.1:8080/openapi.json
+          format: openapi
+          cmd_options: -c ci/zap-api-scan.conf

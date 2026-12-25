@@ -1,0 +1,140 @@
+---
+# Source: aegis-platform/templates/networkpolicy.yaml
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: aegis-platform-default-deny
+  labels:
+    app.kubernetes.io/name: aegis-platform
+    app.kubernetes.io/version: "1.0.0"
+    app.kubernetes.io/managed-by: Helm
+spec:
+  podSelector:
+    matchLabels:
+      app: aegis-platform
+  policyTypes:
+    - Ingress
+    - Egress
+  ingress:
+    - ports:
+        - protocol: TCP
+          port: 8443
+  egress:
+    - ports:
+        - protocol: TCP
+          port: 8181
+        - protocol: TCP
+          port: 6379
+        - protocol: TCP
+          port: 8200
+        - protocol: TCP
+          port: 9093
+        - protocol: UDP
+          port: 53
+
+---
+# Source: aegis-platform/templates/serviceaccount.yaml
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: aegis-api-sa
+  labels:
+    app.kubernetes.io/name: aegis-platform
+    app.kubernetes.io/version: "1.0.0"
+    app.kubernetes.io/managed-by: Helm
+automountServiceAccountToken: false
+
+---
+# Source: aegis-platform/templates/service.yaml
+apiVersion: v1
+kind: Service
+metadata:
+  name: aegis-platform
+  labels:
+    app.kubernetes.io/name: aegis-platform
+    app.kubernetes.io/version: "1.0.0"
+    app.kubernetes.io/managed-by: Helm
+spec:
+  type: ClusterIP
+  selector:
+    app: aegis-platform
+  ports:
+    - name: https
+      port: 8443
+      targetPort: 8443
+
+---
+# Source: aegis-platform/templates/deployment.yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: aegis-platform
+  namespace: aegis-prod
+  labels:
+    app.kubernetes.io/name: aegis-platform
+    app.kubernetes.io/version: "1.0.0"
+    app.kubernetes.io/managed-by: Helm
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: aegis-platform
+  template:
+    metadata:
+      labels:
+        app: aegis-platform
+        app.kubernetes.io/name: aegis-platform
+        app.kubernetes.io/version: "1.0.0"
+        app.kubernetes.io/managed-by: Helm
+    spec:
+      serviceAccountName: aegis-api-sa
+      automountServiceAccountToken: false
+      runtimeClassName: aegis-gvisor-sandbox
+      securityContext:
+        fsGroup: 10001
+        runAsGroup: 10001
+        runAsNonRoot: true
+        runAsUser: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: aegis-api
+          image: "ghcr.io/comsats-cyc386/aegis-api:1.0.0"
+          imagePullPolicy: Always
+          ports:
+            - name: https
+              containerPort: 8443
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+              - ALL
+            readOnlyRootFilesystem: true
+            runAsNonRoot: true
+            runAsUser: 10001
+          resources:
+            limits:
+              cpu: 1000m
+              memory: 512Mi
+            requests:
+              cpu: 200m
+              memory: 256Mi
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 8443
+            initialDelaySeconds: 10
+            periodSeconds: 20
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8443
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir:
+            sizeLimit: 64Mi

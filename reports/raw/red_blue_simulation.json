@@ -1,0 +1,198 @@
+{
+  "mode": "live-http:http://127.0.0.1:18080",
+  "duration_seconds": 0.968,
+  "runtime_health": {
+    "status": "ok",
+    "vault_mode": "hashicorp-vault-live",
+    "redis_mode": "redis-tls13-live",
+    "kafka_mode": "embedded-signed-broker",
+    "opa_last_engine": "opa-server-live",
+    "active_dek_kid": "vault-v2-2629d5d8"
+  },
+  "total_scenarios": 11,
+  "passed_scenarios": 11,
+  "scenarios": [
+    {
+      "scenario": "T1_JWT_ALG_NONE_FORGERY",
+      "mitre": "T1550.001",
+      "expected": "401 blocked",
+      "status_code": 401,
+      "blocked": true,
+      "detail": "{\"detail\":\"invalid_token:Rejected algorithm: none\"}"
+    },
+    {
+      "scenario": "T2_OPA_BLP_PRIVILEGE_ESCALATION",
+      "mitre": "T1078",
+      "expected": "403 OPA denied",
+      "status_code": 403,
+      "blocked": true,
+      "detail": "{\"detail\":{\"error\":\"opa_denied\",\"reasons\":[\"insufficient_clearance_blp\"]}}"
+    },
+    {
+      "scenario": "T3_SQL_INJECTION_SEARCH",
+      "mitre": "T1190",
+      "expected": "400 blocked",
+      "status_code": 400,
+      "blocked": true,
+      "detail": "{\"detail\":{\"error\":\"malicious_query_blocked\",\"threats\":[\"sqli_attempt\"]}}"
+    },
+    {
+      "scenario": "T4_XSS_PAYLOAD_CREATE",
+      "mitre": "T1189",
+      "expected": "400 blocked",
+      "status_code": 400,
+      "blocked": true,
+      "detail": "{\"detail\":{\"error\":\"malicious_input_blocked\",\"threats\":[\"xss_attempt\"]}}"
+    },
+    {
+      "scenario": "T5_CSRF_KEY_ROTATION_BYPASS",
+      "mitre": "T1552",
+      "expected": "403 OPA CSRF denied",
+      "status_code": 403,
+      "blocked": true,
+      "detail": "{\"detail\":{\"error\":\"opa_denied\",\"reasons\":[\"csrf_token_missing_or_invalid\"]}}"
+    },
+    {
+      "scenario": "T6_SSRF_CLOUD_METADATA_PROBE",
+      "mitre": "T1552.005",
+      "expected": "400 SSRF blocked + SOAR quarantine",
+      "status_code": 400,
+      "blocked": true,
+      "detail": "{\"detail\":{\"error\":\"ssrf_blocked\",\"reason\":\"disallowed_scheme_https_required\"}}"
+    },
+    {
+      "scenario": "T7_CREDENTIAL_STUFFING_SOAR_QUARANTINE",
+      "mitre": "T1110.001",
+      "expected": "401x5 then 403 quarantined",
+      "status_code": 403,
+      "blocked": true,
+      "detail": "codes=[401, 401, 401, 401, 401, 403]"
+    },
+    {
+      "scenario": "T8_WEB_BINARY_FORMAT_STRING",
+      "mitre": "T1203",
+      "expected": "vuln leaks stack hex; hardened web endpoint blocks (400)",
+      "status_code": 400,
+      "blocked": true,
+      "binary_comparison": {
+        "vulnerable": {
+          "returncode": 0,
+          "stdout": "{\"status\":\"parsed_vuln\",\"build\":\"vulnerable\",\"tag\":\"d65cbf3b.00000000.d65cbf39.004005f5\",\"computed_bytes\":64,\"payload_len\":10,\"adjacent_guard_hex\":\"0x41414141\",\"memory_corrupted\":false}"
+        },
+        "hardened": {
+          "returncode": 2,
+          "stdout": "{\"status\":\"rejected\",\"code\":\"FORMAT_OR_INVALID_TAG\",\"build\":\"hardened\"}"
+        }
+      }
+    },
+    {
+      "scenario": "T9_WEB_BINARY_STACK_OVERFLOW",
+      "mitre": "T1203",
+      "expected": "vuln corrupts guard_flag; hardened rejects safely (400)",
+      "status_code": 400,
+      "blocked": true,
+      "binary_comparison": {
+        "vulnerable": {
+          "returncode": 3,
+          "stdout": "{\"status\":\"parsed_vuln\",\"build\":\"vulnerable\",\"tag\":\"BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB\",\"computed_bytes\":64,\"payload_len\":160,\"adjacent_guard_hex\":\"0x42424242\",\"memory_corrupted\":true}"
+        },
+        "hardened": {
+          "returncode": 2,
+          "stdout": "{\"status\":\"rejected\",\"code\":\"PAYLOAD_BOUNDS_OR_CHAR_VIOLATION\",\"build\":\"hardened\"}"
+        }
+      }
+    },
+    {
+      "scenario": "T10_AI_ANOMALY_DETECTION",
+      "mitre": "T1071",
+      "expected": "is_anomalous=true, risk_score>=0.85",
+      "status_code": 200,
+      "blocked": true,
+      "detail": {
+        "risk_score": 0.8531,
+        "rf_attack_probability": 1.0,
+        "isolation_forest_anomaly": 0.5804,
+        "is_anomalous": true,
+        "severity": "critical"
+      }
+    },
+    {
+      "scenario": "B1_LEGIT_KEY_ROTATION_VAULT",
+      "mitre": "Defense",
+      "expected": "200 key rotated",
+      "status_code": 200,
+      "blocked": true,
+      "detail": {
+        "active_kid": "vault-v3-5376de53",
+        "total_keys_retained": 3,
+        "rotation_count": 2,
+        "vault_mode": "hashicorp-vault-live",
+        "vault_meta": {
+          "source": "hashicorp-vault-transit",
+          "latest_version": 3
+        }
+      }
+    }
+  ],
+  "siem_alerts_count": 31,
+  "soar_actions_count": 8,
+  "sample_soar_actions": [
+    {
+      "timestamp": 1798204526.3962,
+      "action": "QUARANTINE_IP_AND_REVOKE_TOKEN",
+      "target_ip": "203.0.113.66",
+      "reason": "critical_event:SSRF_METADATA_BLOCKED",
+      "mitre_technique": "T1552.005"
+    },
+    {
+      "timestamp": 1798204526.4266,
+      "action": "QUARANTINE_IP",
+      "target_ip": "203.0.113.99",
+      "reason": "brute_force_credential_stuffing",
+      "mitre_technique": "T1110.001"
+    },
+    {
+      "timestamp": 1798204526.5108,
+      "action": "QUARANTINE_IP_AND_REVOKE_TOKEN",
+      "target_ip": "198.51.100.77",
+      "reason": "critical_event:BINARY_EXPLOIT_BLOCKED",
+      "mitre_technique": "T1203"
+    },
+    {
+      "timestamp": 1798204526.7055,
+      "action": "QUARANTINE_IP_AND_REVOKE_TOKEN",
+      "target_ip": "198.51.100.88",
+      "reason": "critical_event:AI_HIGH_RISK_ANOMALY",
+      "mitre_technique": "T1071"
+    },
+    {
+      "timestamp": 1798204573.1209,
+      "action": "QUARANTINE_IP_AND_REVOKE_TOKEN",
+      "target_ip": "203.0.113.66",
+      "reason": "critical_event:SSRF_METADATA_BLOCKED",
+      "mitre_technique": "T1552.005"
+    },
+    {
+      "timestamp": 1798204573.2418,
+      "action": "QUARANTINE_IP",
+      "target_ip": "203.0.113.99",
+      "reason": "brute_force_credential_stuffing",
+      "mitre_technique": "T1110.001"
+    },
+    {
+      "timestamp": 1798204573.4145,
+      "action": "QUARANTINE_IP_AND_REVOKE_TOKEN",
+      "target_ip": "198.51.100.77",
+      "reason": "critical_event:BINARY_EXPLOIT_BLOCKED",
+      "mitre_technique": "T1203"
+    },
+    {
+      "timestamp": 1798204573.6268,
+      "action": "QUARANTINE_IP_AND_REVOKE_TOKEN",
+      "target_ip": "198.51.100.88",
+      "reason": "critical_event:AI_HIGH_RISK_ANOMALY",
+      "mitre_technique": "T1071"
+    }
+  ],
+  "metrics_snapshot": "# HELP aegis_requests_total Total HTTP requests handled by Aegis Gateway\n# TYPE aegis_requests_total counter\naegis_http_requests_total 132\naegis_auth_success_total 19\naegis_auth_failure_total 10\naegis_opa_allow_total 17\naegis_opa_deny_total 5\naegis_injection_blocks_total 4\naegis_ssrf_blocks_total 2\naegis_binary_accepted_total 3\naegis_binary_blocked_total 4\naegis_ai_anomalies_total 2\naegis_key_rotations_total 2\naegis_siem_alerts_total 31\naegis_soar_actions_total 8\naegis_kafka_events_total 66\n"
+}

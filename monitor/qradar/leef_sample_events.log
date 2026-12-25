@@ -1,0 +1,15 @@
+LEEF:2.0|COMSATS-Aegis|ZeroTrustPlatform|1.0|OPA_POLICY_DENY|devTime=Dec 25 2026 12:36:29	sev=6	src=10.0.10.30	mitreTechnique=T1078	msg=OPA denied read on confidential for auditor: ['insufficient_clearance_blp']
+LEEF:2.0|COMSATS-Aegis|ZeroTrustPlatform|1.0|SQLI_QUERY_BLOCKED|devTime=Dec 25 2026 12:36:29	sev=7	src=198.51.100.12	mitreTechnique=T1190	msg=Blocked SQLi/XSS query parameter: sqli_attempt
+LEEF:2.0|COMSATS-Aegis|ZeroTrustPlatform|1.0|INJECTION_BLOCKED|devTime=Dec 25 2026 12:36:29	sev=7	src=198.51.100.13	mitreTechnique=T1190	msg=Blocked input injection (xss_attempt)
+LEEF:2.0|COMSATS-Aegis|ZeroTrustPlatform|1.0|OPA_POLICY_DENY|devTime=Dec 25 2026 12:36:29	sev=6	src=198.51.100.14	mitreTechnique=T1078	msg=OPA denied rotate_keys on restricted for shaharyar: ['csrf_token_missing_or_invalid']
+LEEF:2.0|COMSATS-Aegis|ZeroTrustPlatform|1.0|SSRF_METADATA_BLOCKED|devTime=Dec 25 2026 12:36:29	sev=9	src=203.0.113.66	mitreTechnique=T1552.005	msg=Blocked outbound SSRF attempt (disallowed_scheme_https_required): http://169.254.169.254/latest/meta-data/iam/security-credentials/
+LEEF:2.0|COMSATS-Aegis|ZeroTrustPlatform|1.0|AUTH_FAILURE|devTime=Dec 25 2026 12:36:29	sev=5	src=203.0.113.99	mitreTechnique=T1110.001	msg=Failed authentication for user=shaharyar
+LEEF:2.0|COMSATS-Aegis|ZeroTrustPlatform|1.0|AUTH_FAILURE|devTime=Dec 25 2026 12:36:29	sev=5	src=203.0.113.99	mitreTechnique=T1110.001	msg=Failed authentication for user=shaharyar
+LEEF:2.0|COMSATS-Aegis|ZeroTrustPlatform|1.0|AUTH_FAILURE|devTime=Dec 25 2026 12:36:29	sev=5	src=203.0.113.99	mitreTechnique=T1110.001	msg=Failed authentication for user=shaharyar
+LEEF:2.0|COMSATS-Aegis|ZeroTrustPlatform|1.0|AUTH_FAILURE|devTime=Dec 25 2026 12:36:29	sev=5	src=203.0.113.99	mitreTechnique=T1110.001	msg=Failed authentication for user=shaharyar
+LEEF:2.0|COMSATS-Aegis|ZeroTrustPlatform|1.0|AUTH_FAILURE|devTime=Dec 25 2026 12:36:29	sev=5	src=203.0.113.99	mitreTechnique=T1110.001	msg=Failed authentication for user=shaharyar
+LEEF:2.0|COMSATS-Aegis|ZeroTrustPlatform|1.0|QUARANTINED_IP_LOGIN_BLOCK|devTime=Dec 25 2026 12:36:29	sev=7	src=203.0.113.99	mitreTechnique=T1110	msg=Blocked login from SOAR-quarantined IP
+LEEF:2.0|COMSATS-Aegis|ZeroTrustPlatform|1.0|BINARY_EXPLOIT_BLOCKED|devTime=Dec 25 2026 12:36:29	sev=9	src=198.51.100.77	mitreTechnique=T1203	msg=Hardened C parser blocked frame (FORMAT_OR_INVALID_TAG, len=42, fmt=4)	binarySignal=FORMAT_OR_INVALID_TAG	entropy=4.166
+LEEF:2.0|COMSATS-Aegis|ZeroTrustPlatform|1.0|BINARY_EXPLOIT_BLOCKED|devTime=Dec 25 2026 12:36:29	sev=6	src=198.51.100.78	mitreTechnique=T1203	msg=Hardened C parser blocked frame (PAYLOAD_BOUNDS_OR_CHAR_VIOLATION, len=177, fmt=0)	binarySignal=PAYLOAD_BOUNDS_OR_CHAR_VIOLATION	entropy=0.777
+LEEF:2.0|COMSATS-Aegis|ZeroTrustPlatform|1.0|AI_HIGH_RISK_ANOMALY|devTime=Dec 25 2026 12:36:29	sev=9	src=198.51.100.88	mitreTechnique=T1071	msg=AI ensemble detected anomaly risk_score=0.8531	aiScore=0.8531
+LEEF:2.0|COMSATS-Aegis|ZeroTrustPlatform|1.0|KEY_ROTATED|devTime=Dec 25 2026 12:36:29	sev=3	src=10.0.10.10	mitreTechnique=T1552	msg=AES-256-GCM DEK rotated to vault-v2-53584c9e (hashicorp-vault-live)

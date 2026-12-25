@@ -1,0 +1,41 @@
+replicaCount: 2
+
+image:
+  repository: ghcr.io/comsats-cyc386/aegis-api
+  tag: "1.0.0"
+  pullPolicy: Always
+
+serviceAccount:
+  name: aegis-api-sa
+  automountServiceAccountToken: false
+
+service:
+  type: ClusterIP
+  port: 8443
+
+securityContext:
+  runAsNonRoot: true
+  runAsUser: 10001
+  runAsGroup: 10001
+  fsGroup: 10001
+  seccompProfile:
+    type: RuntimeDefault
+
+containerSecurityContext:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  runAsNonRoot: true
+  runAsUser: 10001
+  capabilities:
+    drop:
+      - ALL
+
+resources:
+  requests:
+    cpu: 200m
+    memory: 256Mi
+  limits:
+    cpu: 1000m
+    memory: 512Mi
+
+runtimeClassName: aegis-gvisor-sandbox

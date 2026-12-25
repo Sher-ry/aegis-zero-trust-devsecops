@@ -1,0 +1,60 @@
+{
+  "uid": "aegis-secops-main",
+  "title": "Aegis Zero-Trust Security & SIEM Overview",
+  "tags": ["security", "cyc386", "zero-trust"],
+  "timezone": "UTC",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "10s",
+  "panels": [
+    {
+      "id": 1,
+      "type": "stat",
+      "title": "Total HTTP Requests",
+      "gridPos": {"x": 0, "y": 0, "w": 6, "h": 4},
+      "targets": [{"expr": "aegis_http_requests_total", "refId": "A"}]
+    },
+    {
+      "id": 2,
+      "type": "stat",
+      "title": "OPA Policy Denials",
+      "gridPos": {"x": 6, "y": 0, "w": 6, "h": 4},
+      "targets": [{"expr": "aegis_opa_deny_total", "refId": "A"}]
+    },
+    {
+      "id": 3,
+      "type": "stat",
+      "title": "Binary Exploit Attempts Blocked",
+      "gridPos": {"x": 12, "y": 0, "w": 6, "h": 4},
+      "targets": [{"expr": "aegis_binary_blocked_total", "refId": "A"}]
+    },
+    {
+      "id": 4,
+      "type": "stat",
+      "title": "SOAR Quarantine Actions",
+      "gridPos": {"x": 18, "y": 0, "w": 6, "h": 4},
+      "targets": [{"expr": "aegis_soar_actions_total", "refId": "A"}]
+    },
+    {
+      "id": 5,
+      "type": "timeseries",
+      "title": "Security Blocks Over Time",
+      "gridPos": {"x": 0, "y": 4, "w": 12, "h": 8},
+      "targets": [
+        {"expr": "rate(aegis_injection_blocks_total[5m])", "legendFormat": "SQLi/XSS Blocks", "refId": "A"},
+        {"expr": "rate(aegis_ssrf_blocks_total[5m])", "legendFormat": "SSRF Blocks", "refId": "B"},
+        {"expr": "rate(aegis_binary_blocked_total[5m])", "legendFormat": "Binary Blocks", "refId": "C"}
+      ]
+    },
+    {
+      "id": 6,
+      "type": "timeseries",
+      "title": "AI/ML Anomaly Detections & SIEM Alerts",
+      "gridPos": {"x": 12, "y": 4, "w": 12, "h": 8},
+      "targets": [
+        {"expr": "aegis_ai_anomalies_total", "legendFormat": "AI Anomalies", "refId": "A"},
+        {"expr": "aegis_siem_alerts_total", "legendFormat": "QRadar LEEF Alerts", "refId": "B"}
+      ]
+    }
+  ]
+}

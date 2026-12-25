@@ -1,0 +1,117 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 480" width="960" height="480">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#111111"/>
+    </marker>
+    <style>
+      text { font-family: "Liberation Sans", "DejaVu Sans", Arial, sans-serif; fill: #111111; }
+      .title { font-size: 17px; font-weight: bold; }
+      .zone-lbl { font-size: 11px; font-weight: bold; fill: #333333; letter-spacing: 0.6px; }
+      .label { font-size: 13px; font-weight: bold; }
+      .sub { font-size: 11px; fill: #222222; }
+      .zone { fill: #fafafa; stroke: #666666; stroke-width: 1.3; stroke-dasharray: 6,4; }
+      .box { fill: #ffffff; stroke: #111111; stroke-width: 1.6; }
+      .box-fill { fill: #efefef; stroke: #111111; stroke-width: 1.6; }
+      .edge { fill: none; stroke: #111111; stroke-width: 1.5; marker-end: url(#arrow); }
+    </style>
+  </defs>
+
+  <rect x="0" y="0" width="960" height="480" fill="#ffffff"/>
+  <text x="480" y="28" text-anchor="middle" class="title">C4 Container and Zero-Trust Architecture (NIST SP 800-207 / SABSA)</text>
+
+  <!-- Zones -->
+  <rect x="16" y="48" width="152" height="412" class="zone"/>
+  <text x="92" y="68" text-anchor="middle" class="zone-lbl">UNTRUSTED EDGE</text>
+
+  <rect x="188" y="48" width="228" height="412" class="zone"/>
+  <text x="302" y="68" text-anchor="middle" class="zone-lbl">ENFORCEMENT (PEP)</text>
+
+  <rect x="436" y="48" width="256" height="412" class="zone"/>
+  <text x="564" y="68" text-anchor="middle" class="zone-lbl">CONTROL &amp; DATA PLANE</text>
+
+  <rect x="712" y="48" width="232" height="412" class="zone"/>
+  <text x="828" y="68" text-anchor="middle" class="zone-lbl">OBSERVABILITY &amp; SIEM</text>
+
+  <!-- Edge Nodes -->
+  <rect x="28" y="128" width="128" height="74" class="box"/>
+  <text x="92" y="156" text-anchor="middle" class="label">Web / API Client</text>
+  <text x="92" y="175" text-anchor="middle" class="sub">HTTPS / TLS 1.3</text>
+  <text x="92" y="191" text-anchor="middle" class="sub">Browser Console</text>
+
+  <rect x="28" y="268" width="128" height="74" class="box-fill"/>
+  <text x="92" y="296" text-anchor="middle" class="label">Red Team Probe</text>
+  <text x="92" y="315" text-anchor="middle" class="sub">SQLi / XSS / SSRF</text>
+  <text x="92" y="331" text-anchor="middle" class="sub">JWT / Binary PoC</text>
+
+  <!-- PEP Nodes -->
+  <rect x="204" y="96" width="196" height="120" class="box"/>
+  <text x="302" y="122" text-anchor="middle" class="label">Aegis API Gateway</text>
+  <text x="302" y="142" text-anchor="middle" class="sub">FastAPI (UID 10001, RO FS)</text>
+  <text x="302" y="160" text-anchor="middle" class="sub">OIDC RS256 + CSRF + HSTS</text>
+  <text x="302" y="178" text-anchor="middle" class="sub">SQLi / XSS / SSRF Guards</text>
+  <text x="302" y="196" text-anchor="middle" class="sub">AES-256-GCM Ledger Repo</text>
+
+  <rect x="204" y="242" width="196" height="90" class="box-fill"/>
+  <text x="302" y="268" text-anchor="middle" class="label">Hardened C11 Parser</text>
+  <text x="302" y="288" text-anchor="middle" class="sub">PIE / Full RELRO / Canary</text>
+  <text x="302" y="306" text-anchor="middle" class="sub">NX / FORTIFY / CET / gVisor</text>
+
+  <rect x="204" y="356" width="196" height="84" class="box"/>
+  <text x="302" y="384" text-anchor="middle" class="label">AI/ML Anomaly Engine</text>
+  <text x="302" y="404" text-anchor="middle" class="sub">IsolationForest + RF</text>
+  <text x="302" y="422" text-anchor="middle" class="sub">SHA-256 Verified joblib</text>
+
+  <!-- Control & Data Plane -->
+  <rect x="454" y="88" width="220" height="76" class="box"/>
+  <text x="564" y="114" text-anchor="middle" class="label">OPA Policy Engine (PDP)</text>
+  <text x="564" y="133" text-anchor="middle" class="sub">RBAC + ABAC + Bell-LaPadula</text>
+  <text x="564" y="150" text-anchor="middle" class="sub">authz.rego (Port 8181)</text>
+
+  <rect x="454" y="182" width="220" height="76" class="box"/>
+  <text x="564" y="208" text-anchor="middle" class="label">HashiCorp Vault</text>
+  <text x="564" y="227" text-anchor="middle" class="sub">KV v2 + Transit AES-256-GCM</text>
+  <text x="564" y="244" text-anchor="middle" class="sub">PKI Short-Lived Certs</text>
+
+  <rect x="454" y="276" width="220" height="76" class="box"/>
+  <text x="564" y="302" text-anchor="middle" class="label">Redis (TLS 1.3 + ACL)</text>
+  <text x="564" y="321" text-anchor="middle" class="sub">Encrypted Sessions &amp; Limits</text>
+  <text x="564" y="338" text-anchor="middle" class="sub">IP Quarantine &amp; JTI Revoke</text>
+
+  <rect x="454" y="370" width="220" height="76" class="box"/>
+  <text x="564" y="396" text-anchor="middle" class="label">Apache Kafka Event Bus</text>
+  <text x="564" y="415" text-anchor="middle" class="sub">SASL_SSL / ACL / JSON Schema</text>
+  <text x="564" y="432" text-anchor="middle" class="sub">HMAC-Signed Topic Log</text>
+
+  <!-- Observability & SIEM -->
+  <rect x="728" y="96" width="200" height="82" class="box"/>
+  <text x="828" y="124" text-anchor="middle" class="label">Prometheus + Grafana</text>
+  <text x="828" y="144" text-anchor="middle" class="sub">Security Metrics &amp; Alerts</text>
+  <text x="828" y="162" text-anchor="middle" class="sub">/metrics (5 Alert Rules)</text>
+
+  <rect x="728" y="204" width="200" height="82" class="box"/>
+  <text x="828" y="232" text-anchor="middle" class="label">Falco + Loki Logs</text>
+  <text x="828" y="252" text-anchor="middle" class="sub">Syscall Runtime Rules</text>
+  <text x="828" y="270" text-anchor="middle" class="sub">Promtail LEEF Shipper</text>
+
+  <rect x="728" y="312" width="200" height="114" class="box-fill"/>
+  <text x="828" y="340" text-anchor="middle" class="label">IBM QRadar SIEM</text>
+  <text x="828" y="362" text-anchor="middle" class="sub">Custom DSM + LEEF 2.0</text>
+  <text x="828" y="381" text-anchor="middle" class="sub">AQL Correlation Queries</text>
+  <text x="828" y="400" text-anchor="middle" class="sub">Automated SOAR Playbooks</text>
+
+  <!-- Edges -->
+  <line x1="156" y1="164" x2="204" y2="156" class="edge"/>
+  <line x1="156" y1="304" x2="204" y2="188" class="edge"/>
+  <line x1="302" y1="216" x2="302" y2="242" class="edge"/>
+  <line x1="302" y1="332" x2="302" y2="356" class="edge"/>
+
+  <line x1="400" y1="126" x2="454" y2="126" class="edge"/>
+  <line x1="400" y1="156" x2="454" y2="220" class="edge"/>
+  <line x1="400" y1="184" x2="454" y2="314" class="edge"/>
+  <line x1="400" y1="204" x2="454" y2="404" class="edge"/>
+
+  <line x1="674" y1="128" x2="728" y2="136" class="edge"/>
+  <line x1="674" y1="408" x2="728" y2="368" class="edge"/>
+  <path d="M 400 264 L 444 264 L 444 267 L 702 267 L 702 246 L 728 246" class="edge"/>
+  <line x1="828" y1="312" x2="828" y2="286" class="edge"/>
+</svg>

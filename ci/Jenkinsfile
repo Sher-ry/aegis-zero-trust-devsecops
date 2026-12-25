@@ -1,0 +1,42 @@
+pipeline {
+  agent any
+  options {
+    disableConcurrentBuilds()
+    timeout(time: 20, unit: 'MINUTES')
+  }
+  stages {
+    stage('Build Native C Binary') {
+      steps { sh 'make -C src/native' }
+    }
+    stage('SAST (Bandit + SonarQube)') {
+      steps {
+        sh 'bandit -r src/security src/services src/ai_ml -ll'
+        sh 'sonar-scanner -Dproject.settings=ci/sonar-project.properties'
+      }
+    }
+    stage('Container & IaC Scan (Hadolint + Trivy)') {
+      steps {
+        sh 'hadolint docker/Dockerfile.api docker/Dockerfile.worker'
+        sh 'trivy config --severity HIGH,CRITICAL --exit-code 1 .'
+      }
+    }
+    stage('Policy-as-Code (OPA + Kyverno + Helm)') {
+      steps {
+        sh 'opa test src/security/policies/*.rego k8s/policies/*.rego -v'
+        sh 'kyverno apply k8s/policies/kyverno-policies.yaml --resource k8s/manifests/04-api-deployment.yaml'
+        sh 'helm lint k8s/helm/aegis-platform'
+      }
+    }
+    stage('Security Test Suite & Red/Blue Gate') {
+      steps {
+        sh 'pytest src/tests -v'
+        sh 'python -m src.demo.red_blue_simulation'
+      }
+    }
+    stage('OWASP ZAP DAST Gate') {
+      steps {
+        sh 'zap-api-scan.py -t http://aegis-api:8443/openapi.json -f openapi -c ci/zap-api-scan.conf'
+      }
+    }
+  }
+}

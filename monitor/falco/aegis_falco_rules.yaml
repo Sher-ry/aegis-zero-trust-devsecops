@@ -1,0 +1,35 @@
+# Custom Falco Runtime Security Rules for Aegis Zero-Trust Platform
+- macro: aegis_container
+  condition: (container.image.repository contains "aegis-api" or container.image.repository contains "aegis-worker")
+
+- rule: Shell Spawned in Aegis Container
+  desc: Detect interactive shell execution inside production Aegis microservice containers
+  condition: >
+    spawned_process and aegis_container and proc.name in (sh, bash, ash, dash, zsh, nc, ncat, curl, wget)
+  output: "CRITICAL Shell or network utility spawned in Aegis container (user=%user.name cmd=%proc.cmdline container=%container.name)"
+  priority: CRITICAL
+  tags: [container, mitre_execution, T1059]
+
+- rule: Telemetry Parser Spawning Child Process
+  desc: The hardened C telemetry parser must never spawn subprocesses (indicates exploit attempt)
+  condition: >
+    spawned_process and proc.pname = telemetry_parser_hardened
+  output: "CRITICAL Native parser attempted child process execution (cmd=%proc.cmdline pid=%proc.pid)"
+  priority: CRITICAL
+  tags: [binary, mitre_exploitation, T1203]
+
+- rule: Unauthorized Read of TLS Private Keys
+  desc: Detect unexpected access to Aegis TLS/CA private keys
+  condition: >
+    open_read and fd.name glob "/etc/aegis/certs/*.key" and not proc.name in (uvicorn, python, python3, redis-server)
+  output: "WARNING Unauthorized read of TLS key (file=%fd.name proc=%proc.name user=%user.name)"
+  priority: WARNING
+  tags: [credentials, mitre_credential_access, T1552]
+
+- rule: Unexpected Outbound Metadata Connection
+  desc: Detect runtime connection attempt to cloud metadata service 169.254.169.254
+  condition: >
+    outbound and fd.sip = 169.254.169.254
+  output: "CRITICAL Outbound connection to cloud metadata IP detected (proc=%proc.name cmd=%proc.cmdline)"
+  priority: CRITICAL
+  tags: [ssrf, mitre_credential_access, T1552.005]

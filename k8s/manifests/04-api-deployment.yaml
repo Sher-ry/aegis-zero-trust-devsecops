@@ -1,0 +1,104 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: aegis-api
+  namespace: aegis-prod
+  labels:
+    app: aegis-api
+    version: "1.0.0"
+spec:
+  replicas: 2
+  revisionHistoryLimit: 3
+  selector:
+    matchLabels:
+      app: aegis-api
+  template:
+    metadata:
+      labels:
+        app: aegis-api
+      annotations:
+        vault.hashicorp.com/agent-inject: "true"
+        vault.hashicorp.com/role: "aegis-api"
+        vault.hashicorp.com/agent-inject-secret-runtime: "secret/data/aegis/runtime"
+    spec:
+      serviceAccountName: aegis-api-sa
+      automountServiceAccountToken: false
+      runtimeClassName: aegis-gvisor-sandbox
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: aegis-api
+          image: ghcr.io/comsats-cyc386/aegis-api:1.0.0
+          imagePullPolicy: Always
+          ports:
+            - name: https
+              containerPort: 8443
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            runAsNonRoot: true
+            runAsUser: 10001
+            capabilities:
+              drop:
+                - ALL
+            seccompProfile:
+              type: RuntimeDefault
+          env:
+            - name: AEGIS_OPA_URL
+              value: "http://opa:8181"
+            - name: AEGIS_VAULT_ADDR
+              value: "http://vault:8200"
+            - name: AEGIS_REDIS_HOST
+              value: "redis-tls"
+            - name: AEGIS_ALLOW_DEMO_IP_HEADER
+              value: "0"
+          resources:
+            requests:
+              cpu: "200m"
+              memory: "256Mi"
+            limits:
+              cpu: "1000m"
+              memory: "512Mi"
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 8443
+            initialDelaySeconds: 10
+            periodSeconds: 20
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8443
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          volumeMounts:
+            - name: tmp-dir
+              mountPath: /tmp
+            - name: runtime-data
+              mountPath: /var/lib/aegis
+      volumes:
+        - name: tmp-dir
+          emptyDir:
+            sizeLimit: "64Mi"
+        - name: runtime-data
+          emptyDir:
+            sizeLimit: "128Mi"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: aegis-api
+  namespace: aegis-prod
+spec:
+  type: ClusterIP
+  selector:
+    app: aegis-api
+  ports:
+    - name: https
+      port: 8443
+      targetPort: 8443
