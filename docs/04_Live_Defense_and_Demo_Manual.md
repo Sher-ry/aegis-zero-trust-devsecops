@@ -7,7 +7,7 @@
 
 ---
 
-The [manual Arch Linux defense walkthrough](05_Arch_Linux_Manual_Defense.md) gives the exact commands and Grafana steps for the Docker Compose and kind demonstration from start to shutdown.
+The [Arch Linux runbook](05_Arch_Linux_Manual_Defense.md) covers deployment, verification, and shutdown for the Docker Compose and kind lab.
 
 ## 1. Environment Isolation
 

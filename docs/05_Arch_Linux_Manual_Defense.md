@@ -1,14 +1,14 @@
-# Manual Live Defense on Arch Linux
+# Arch Linux Deployment and Verification
 
-This walkthrough starts the configured Aegis lab at `/home/sherry/SSDD_labFinal` after a reboot. It uses the existing Docker images, kind cluster, certificates, Terraform state, and `runtime/admission/` fixtures. For a new checkout, complete the [initial container lab setup](../README.md#4-start-the-container-lab) first.
+This runbook resumes the configured Aegis lab at `/home/sherry/SSDD_labFinal` after a reboot. It uses the existing Docker images, kind cluster, certificates, Terraform state, and `runtime/admission/` fixtures. For a new checkout, complete the [initial container lab setup](../README.md#4-start-the-container-lab) first.
 
-## Before sharing your screen
+## Startup and Provisioning
 
-Start about ten minutes before the defense. Use the same Bash terminal throughout so that `KUBECONFIG`, `api`, and `ca` remain available.
+Use one Bash session so that `KUBECONFIG`, `api`, and `ca` remain available.
 
-### 1. Open Bash and start Docker
+### Bash and Docker
 
-If your terminal is using Fish, type `bash` by itself and press Enter.
+From Fish, enter Bash before running the remaining commands.
 
 <!-- command: open-bash -->
 
@@ -37,7 +37,7 @@ sudo setfacl -m "u:$(id -un):rw" /var/run/docker.sock
 docker info --format 'Docker {{.ServerVersion}}'
 ```
 
-### 2. Start kind and Vault, then apply Terraform
+### kind, Vault, and Terraform
 
 <!-- command: start-kind-vault -->
 
@@ -69,7 +69,7 @@ terraform -chdir=iac apply -no-color -state=../runtime/aegis.tfstate \
 
 If Terraform prompts for approval, confirm the plan shows **0 to destroy**, then type `yes` and press Enter. Wait for **Apply complete**. The resource counts depend on what Terraform had to restore.
 
-### 3. Start the remaining services
+### Compose Services and Workloads
 
 <!-- command: start-services -->
 
@@ -88,11 +88,9 @@ api=https://localhost:8443
 ca="$PWD/runtime/certs/ca.crt"
 ```
 
-### 4. Sign in to Grafana and prepare the scans
+### Grafana Authentication
 
-1. Open the [Aegis dashboard](http://127.0.0.1:13000/d/aegis-secops-main/aegis-zero-trust-security-and-siem-overview) in the browser.
-2. If prompted, enter `admin` and the local Grafana password, then click **Log in**. To look up the password, open a separate terminal in the project folder, run the command below, and close that terminal before sharing.
-3. Leave the dashboard tab open and return to the demo terminal.
+The [Aegis dashboard](http://127.0.0.1:13000/d/aegis-secops-main/aegis-zero-trust-security-and-siem-overview) uses the `admin` account and the Grafana password stored in the local Compose environment file.
 
 <!-- command: grafana-password -->
 
@@ -100,7 +98,9 @@ ca="$PWD/runtime/certs/ca.crt"
 sed -n 's/^GRAFANA_PASSWORD=//p' runtime/compose/lab.env
 ```
 
-Run the passive ZAP baseline, Dockerfile lint, and both local image scans. Wait for ZAP to print **Automation plan succeeded** and for the Trivy commands to finish.
+### Passive API and Image Scans
+
+ZAP runs the configured passive baseline. Hadolint checks both Dockerfiles, and Trivy scans both local images against its cached database. The scan outputs are saved under `runtime/manual-demo/`.
 
 <!-- command: prepare-scans -->
 
@@ -121,11 +121,11 @@ trivy image --image-src docker --skip-db-update --scanners vuln \
   --output runtime/manual-demo/trivy-worker.json aegis-worker:1.0.0
 ```
 
-## During the defense
+## Verification
 
-### Minute 0–1 · Show the running platform
+### Gateway and Pod Health
 
-Share the terminal and run:
+The health response reports the Vault, Redis, Kafka, and OPA integration modes. The `aegis-prod` namespace should contain two API pods and one worker pod, each `1/1` Ready.
 
 <!-- command: live-health -->
 
@@ -134,11 +134,9 @@ curl -fsS --cacert "$ca" "$api/health" | jq
 kubectl -n aegis-prod get pods
 ```
 
-Point to `vault_mode`, `redis_mode`, `kafka_mode`, and `opa_last_engine`. Show the two API pods and one worker, each **1/1 Ready**.
+### Ledger Access Control
 
-### Minute 1–3 · Show HTTP 401, 200, and 403
-
-Make the anonymous request first. Point to **401** and explain that the gateway requires an authentication token for the ledger.
+An unauthenticated ledger request returns HTTP `401`.
 
 <!-- command: anonymous-ledger -->
 
@@ -148,7 +146,7 @@ curl -sS --cacert "$ca" -o /dev/null \
   "$api/api/v1/ledger/records"
 ```
 
-Run the next line by itself. Enter the local demo auditor password at the hidden prompt and press Enter. The demo credential is in the [auditor account definition](../src/services/app.py#L130-L133).
+Run the password prompt separately before submitting the login request. The credential is in the [demo auditor account definition](../src/services/app.py#L130-L133).
 
 <!-- command: auditor-prompt -->
 
@@ -156,7 +154,7 @@ Run the next line by itself. Enter the local demo auditor password at the hidden
 read -rsp 'Demo auditor password: ' AUDITOR_PASSWORD
 ```
 
-Paste the login commands, then point to **Signed in as auditor**.
+The login response is saved to `runtime/manual-demo/session.json` for the authenticated requests.
 
 <!-- command: auditor-login -->
 
@@ -171,7 +169,7 @@ unset AUDITOR_PASSWORD
 jq -r '"Signed in as " + .role' runtime/manual-demo/session.json
 ```
 
-Read both classifications with the same auditor session. Point to **200** for the internal read and **403** for the restricted read. Explain that OPA denies the restricted read.
+The auditor session receives HTTP `200` for the internal read and HTTP `403` for the restricted read under the OPA policy.
 
 <!-- command: ledger-reads -->
 
@@ -187,14 +185,9 @@ curl -sS --cacert "$ca" \
   "$api/api/v1/ledger/records?classification=restricted"
 ```
 
-### Minute 3–4 · Follow the denial in Grafana and Loki
+### Loki Events
 
-1. Switch to the **Aegis dashboard** tab. Click the blue refresh arrow and point to **OPA Policy Denials**.
-2. Click **Explore** in the left sidebar. Select **Loki** in the data source menu at the top.
-3. Click **Code** next to **Builder**. Click inside the editor, press **Ctrl+A**, and replace the entire query with the line below. Keep **Code** selected.
-4. Click the clock in the top toolbar and choose **Last 15 minutes**. Click the blue circular arrow to run the query.
-5. Scroll to **Logs**. If the records are still arriving, wait five seconds and click the arrow again.
-6. Show the newest `OPA_POLICY_DENY` entry from the gateway. Then show `AI_STREAM_SCORED` with `event=OPA_POLICY_DENY` in the same line. Explain that the gateway publishes to Kafka, the worker scores the event, and Promtail ships the records to Loki.
+In Grafana **Explore**, select the **Loki** data source, switch the query editor to **Code**, and use **Last 15 minutes** as the time range. Replace the entire editor contents with this LogQL query and select **Run query**.
 
 <!-- command: loki-query -->
 
@@ -202,9 +195,11 @@ curl -sS --cacert "$ca" \
 {job="aegis-siem-leef"} |= "OPA_POLICY_DENY"
 ```
 
-### Minute 4–5 · Show Kubernetes admission denials
+The matching records include the gateway's `OPA_POLICY_DENY` and the worker's `AI_STREAM_SCORED` with `event=OPA_POLICY_DENY`.
 
-Switch back to the terminal and run these one at a time. The server-side dry runs evaluate the policies without creating the test workloads.
+### Kubernetes Admission
+
+The server-side dry runs are expected to return policy denials. PSS reports `violates PodSecurity`, Kyverno reports `aegis-require-run-as-nonroot`, and Gatekeeper reports `aegis-restricted-pod-policy`.
 
 <!-- command: check-pss -->
 
@@ -212,15 +207,11 @@ Switch back to the terminal and run these one at a time. The server-side dry run
 kubectl create --dry-run=server -f runtime/admission/pss-valid-schema.json
 ```
 
-Point to **violates PodSecurity**.
-
 <!-- command: check-kyverno -->
 
 ```bash
 kubectl create --dry-run=server -f runtime/admission/kyverno.json
 ```
-
-Point to **aegis-require-run-as-nonroot**.
 
 <!-- command: check-gatekeeper -->
 
@@ -228,9 +219,9 @@ Point to **aegis-require-run-as-nonroot**.
 kubectl create --dry-run=server -f runtime/admission/gatekeeper-quota.json
 ```
 
-Point to **aegis-restricted-pod-policy**.
+### Terraform and Falco Results
 
-### Minute 5–6 · Show Terraform and a live Falco alert
+The Terraform summary includes the apply result, namespace, Vault policy name, and Transit key name.
 
 <!-- command: show-terraform -->
 
@@ -239,7 +230,7 @@ grep -E '^(Apply complete!|namespace_name|vault_policy_name|vault_transit_key_na
   runtime/manual-demo/terraform.txt
 ```
 
-Point to **Apply complete**, `aegis-prod`, and `aegis-dek`. Then run the harmless Falco canary.
+The no-op shell canary produces a `Critical` Falco event named `Shell Spawned in Aegis Container`. The log query can be retried if capture is still in progress.
 
 <!-- command: show-falco -->
 
@@ -254,9 +245,9 @@ docker logs --since "$falco_since" aegis-falco 2>&1 |
     {time, rule, priority}'
 ```
 
-If the last command is empty, wait a few seconds and repeat just the `docker logs` command. Point to the **Critical** canary alert.
+### ZAP and Trivy Results
 
-### Minute 6–7 · Show the passive ZAP and Trivy results
+These commands summarize alert types from the ZAP report and vulnerability counts from the two Trivy reports.
 
 <!-- command: show-scans -->
 
@@ -269,9 +260,7 @@ jq -r '[.Results[]?.Vulnerabilities[]?] as $findings |
   runtime/manual-demo/trivy-api.json runtime/manual-demo/trivy-worker.json
 ```
 
-Read the actual results on screen. The earlier lab run reported one informational ZAP alert type and 53 High, 0 Critical, and 0 listed fixes per image.
-
-## After the defense
+## Shutdown
 
 Delete the temporary auditor session, then stop the lab services.
 
