@@ -140,7 +140,8 @@
   #text(size: 10.5pt)[
     *Submitted To:* Mr. Ahmad Nawaz \
     *Institution:* COMSATS University Islamabad \
-    *Defense Date:* December 26, 2026
+    *Defense Date:* December 26, 2026 \
+    *GitHub repository* #link("https://github.com/Sher-ry/aegis-zero-trust-devsecops")[github.com/Sher-ry/aegis-zero-trust-devsecops]
   ]
 ]
 
